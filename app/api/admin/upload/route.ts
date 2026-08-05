@@ -1,0 +1,132 @@
+import { NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import * as mm from 'music-metadata';
+import { getCurrentUser } from '@/lib/auth';
+import { query, withTransaction } from '@/lib/db';
+import { saveFile } from '@/lib/storage';
+import { extractMp3Metadata } from '@/lib/metadata';
+import { slugify, uniqueSlug } from '@/lib/slug';
+
+export const dynamic = 'force-dynamic';
+
+const MAX_BYTES = 50 * 1024 * 1024; // 50MB
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+
+async function findOrCreateArtist(name: string): Promise<string> {
+  const trimmed = name.trim();
+  const res = await query<{ id: string }>('SELECT id FROM artists WHERE lower(name) = lower($1)', [trimmed]);
+  if (res.rows[0]) return res.rows[0].id;
+  const base = slugify(trimmed);
+  const slugs = await query<{ slug: string }>('SELECT slug FROM artists');
+  const slug = uniqueSlug(base, slugs.rows.map((r) => r.slug));
+  const ins = await query<{ id: string }>('INSERT INTO artists (name, slug) VALUES ($1,$2) RETURNING id', [trimmed, slug]);
+  return ins.rows[0].id;
+}
+
+/**
+ * Admin track upload: multipart with `file` (MP3, ≤50MB, required), `cover` (image, optional if
+ * the MP3 has embedded artwork) and optional metadata fields. Publishes immediately.
+ */
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== 'admin') {
+    return NextResponse.json({ ok: false, error: 'Admin only.' }, { status: 403 });
+  }
+
+  const form = await request.formData();
+  const file = form.get('file');
+  if (!(file instanceof File)) {
+    return NextResponse.json({ ok: false, error: 'MP3 file is required.' }, { status: 400 });
+  }
+  const isMp3 = file.type === 'audio/mpeg' || /\.mp3$/i.test(file.name);
+  if (!isMp3) return NextResponse.json({ ok: false, error: 'Only MP3 files are supported.' }, { status: 400 });
+  if (file.size <= 0) return NextResponse.json({ ok: false, error: 'Empty file.' }, { status: 400 });
+  if (file.size > MAX_BYTES) return NextResponse.json({ ok: false, error: 'File exceeds the 50MB limit.' }, { status: 400 });
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  // Metadata extraction (suggestions; admin-editable fields override).
+  const meta = await extractMp3Metadata(buffer);
+  let picture: { data: Uint8Array; format: string } | null = null;
+  try {
+    const full = await mm.parseBuffer(buffer, { mimeType: 'audio/mpeg' });
+    const pic = full.common.picture?.[0];
+    if (pic) picture = { data: pic.data, format: pic.format };
+  } catch {
+    // no embedded picture
+  }
+
+  const str = (k: string) => {
+    const v = form.get(k);
+    return typeof v === 'string' && v.trim() ? v.trim() : null;
+  };
+
+  const title = str('title') || meta.title || file.name.replace(/\.mp3$/i, '');
+  const yt = str('youtube_id');
+  if (yt && !YT_ID.test(yt)) {
+    return NextResponse.json({ ok: false, error: 'Invalid YouTube video ID (11 chars expected).' }, { status: 400 });
+  }
+
+  const artistNames = (str('artists') || meta.artist || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (artistNames.length === 0) {
+    return NextResponse.json({ ok: false, error: 'At least one artist is required.' }, { status: 400 });
+  }
+
+  const trackId = crypto.randomUUID();
+
+  // Cover: explicit upload wins; fall back to embedded MP3 artwork.
+  let imagePath: string | null = null;
+  const cover = form.get('cover');
+  if (cover instanceof File && cover.size > 0) {
+    if (!/^image\/(jpeg|png|webp)$/.test(cover.type)) {
+      return NextResponse.json({ ok: false, error: 'Cover must be a JPEG, PNG, or WebP image.' }, { status: 400 });
+    }
+    const ext = cover.type === 'image/png' ? '.png' : cover.type === 'image/webp' ? '.webp' : '.jpg';
+    imagePath = await saveFile('jdtunes-images', `${trackId}${ext}`, Buffer.from(await cover.arrayBuffer()));
+  } else if (picture) {
+    const ext = picture.format.includes('png') ? '.png' : '.jpg';
+    imagePath = await saveFile('jdtunes-images', `${trackId}${ext}`, Buffer.from(picture.data));
+  }
+  if (!imagePath) {
+    return NextResponse.json({ ok: false, error: 'A cover image is required (upload one or embed artwork in the MP3).' }, { status: 400 });
+  }
+
+  const audioPath = await saveFile('jdtunes-audio', `${trackId}.mp3`, buffer);
+  const albumId = str('album_id');
+
+  try {
+    await withTransaction(async (client) => {
+      await client.query(
+        `INSERT INTO tracks (id, title, audio_path, image_path, genre, description, lyrics, youtube_id, duration_seconds, file_size_bytes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [
+          trackId,
+          title,
+          audioPath,
+          imagePath,
+          str('genre') || null,
+          str('description') || null,
+          str('lyrics') || null,
+          yt,
+          meta.duration_seconds || 0,
+          buffer.length,
+        ],
+      );
+      for (let i = 0; i < artistNames.length; i++) {
+        const artistId = await findOrCreateArtist(artistNames[i]);
+        await client.query('INSERT INTO track_artists (track_id, artist_id, position) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [trackId, artistId, i]);
+      }
+      if (albumId) {
+        const pos = await client.query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM album_tracks WHERE album_id=$1', [albumId]);
+        await client.query('INSERT INTO album_tracks (album_id, track_id, position) VALUES ($1,$2,$3)', [albumId, trackId, pos.rows[0].n]);
+      }
+    });
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: `Database error: ${e instanceof Error ? e.message : 'unknown'}` }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true, trackId, extracted: meta });
+}

@@ -1,0 +1,38 @@
+import { query } from '@/lib/db';
+import { getPublicImageUrl } from '@/lib/storage';
+import { CollectionManager, type AdminCollectionRow } from '@/components/admin/CollectionManager';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Admin · Albums' };
+
+export default async function AdminAlbumsPage() {
+  const res = await query<{
+    id: string;
+    title: string;
+    slug: string;
+    cover_path: string | null;
+    track_count: string;
+    featured: boolean;
+  }>(
+    `SELECT a.id, a.title, a.slug, a.cover_path,
+       (SELECT COUNT(*)::text FROM album_tracks at WHERE at.album_id = a.id) AS track_count,
+       EXISTS (SELECT 1 FROM homepage_features hf WHERE hf.feature_type='album' AND hf.ref_id=a.id) AS featured
+     FROM albums a ORDER BY a.position, a.title`,
+  );
+  const items: AdminCollectionRow[] = res.rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    slug: r.slug,
+    cover_url: getPublicImageUrl(r.cover_path),
+    track_count: parseInt(r.track_count, 10),
+    featured: r.featured,
+  }));
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Albums</h1>
+      <p className="text-sm text-[var(--text-muted)]">Drag or use arrows to reorder. Open the arrange view to manage track membership and order.</p>
+      <CollectionManager kind="album" items={items} />
+    </div>
+  );
+}
