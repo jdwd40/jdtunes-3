@@ -1,0 +1,31 @@
+import Link from 'next/link';
+import { query } from '@/lib/db';
+import { AlbumUploadForm } from '@/components/admin/AlbumUploadForm';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Admin · Upload album' };
+
+export default async function AdminAlbumUploadPage() {
+  const artists = await query<{ id: string; name: string }>('SELECT id, name FROM artists ORDER BY name');
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Upload album</h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Pick a folder of MP3s — creates the artist (if needed), an album named after the folder, and one track per
+            song.
+          </p>
+        </div>
+        <Link
+          href="/admin/albums"
+          className="rounded-md border border-[var(--border-light)] px-3 py-1.5 text-sm text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
+        >
+          ← Albums
+        </Link>
+      </div>
+      <AlbumUploadForm artists={artists.rows} />
+    </div>
+  );
+}

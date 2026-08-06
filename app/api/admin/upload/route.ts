@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import * as mm from 'music-metadata';
 import { getCurrentUser } from '@/lib/auth';
 import { query, withTransaction } from '@/lib/db';
-import { saveFile } from '@/lib/storage';
+import { saveFile, safeObjectPath } from '@/lib/storage';
 import { extractMp3Metadata } from '@/lib/metadata';
 import { slugify, uniqueSlug } from '@/lib/slug';
 
@@ -77,9 +77,12 @@ export async function POST(request: Request) {
 
   const trackId = crypto.randomUUID();
 
-  // Cover: explicit upload wins; fall back to embedded MP3 artwork.
+  // Cover priority: explicit upload → embedded MP3 art → shared album cover path → album cover lookup.
   let imagePath: string | null = null;
+  let reusedExistingImage = false;
   const cover = form.get('cover');
+  const albumId = str('album_id');
+  const coverPathField = str('cover_path');
   if (cover instanceof File && cover.size > 0) {
     if (!/^image\/(jpeg|png|webp)$/.test(cover.type)) {
       return NextResponse.json({ ok: false, error: 'Cover must be a JPEG, PNG, or WebP image.' }, { status: 400 });
@@ -89,13 +92,31 @@ export async function POST(request: Request) {
   } else if (picture) {
     const ext = picture.format.includes('png') ? '.png' : '.jpg';
     imagePath = await saveFile('jdtunes-images', `${trackId}${ext}`, Buffer.from(picture.data));
+  } else if (coverPathField) {
+    const safe = safeObjectPath(coverPathField);
+    if (safe && safe.startsWith('jdtunes-images/')) {
+      imagePath = safe;
+      reusedExistingImage = true;
+    }
+  } else if (albumId) {
+    const albumCover = await query<{ cover_path: string | null }>('SELECT cover_path FROM albums WHERE id=$1', [albumId]);
+    if (albumCover.rows[0]?.cover_path) {
+      imagePath = albumCover.rows[0].cover_path;
+      reusedExistingImage = true;
+    }
   }
   if (!imagePath) {
-    return NextResponse.json({ ok: false, error: 'A cover image is required (upload one or embed artwork in the MP3).' }, { status: 400 });
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          'A cover image is required (upload one, embed artwork in the MP3, or attach the track to an album that already has a cover).',
+      },
+      { status: 400 },
+    );
   }
 
   const audioPath = await saveFile('jdtunes-audio', `${trackId}.mp3`, buffer);
-  const albumId = str('album_id');
 
   try {
     await withTransaction(async (client) => {
@@ -122,6 +143,13 @@ export async function POST(request: Request) {
       if (albumId) {
         const pos = await client.query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM album_tracks WHERE album_id=$1', [albumId]);
         await client.query('INSERT INTO album_tracks (album_id, track_id, position) VALUES ($1,$2,$3)', [albumId, trackId, pos.rows[0].n]);
+        // If the album has no cover yet, promote this track's art (only when we stored a fresh image).
+        if (!reusedExistingImage) {
+          await client.query(
+            'UPDATE albums SET cover_path=$2 WHERE id=$1 AND cover_path IS NULL',
+            [albumId, imagePath],
+          );
+        }
       }
     });
   } catch (e) {

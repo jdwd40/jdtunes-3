@@ -1,4 +1,5 @@
 import { query } from '@/lib/db';
+import Link from 'next/link';
 import { getPublicImageUrl } from '@/lib/storage';
 import { CollectionManager, type AdminCollectionRow } from '@/components/admin/CollectionManager';
 
@@ -30,8 +31,20 @@ export default async function AdminAlbumsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Albums</h1>
-      <p className="text-sm text-[var(--text-muted)]">Drag or use arrows to reorder. Open the arrange view to manage track membership and order.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Albums</h1>
+          <p className="text-sm text-[var(--text-muted)]">
+            Drag or use arrows to reorder. Open the arrange view to manage track membership and order.
+          </p>
+        </div>
+        <Link
+          href="/admin/albums/upload"
+          className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+        >
+          + Upload album
+        </Link>
+      </div>
       <CollectionManager kind="album" items={items} />
     </div>
   );
