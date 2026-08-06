@@ -92,12 +92,17 @@ export async function deleteTrackAction(trackId: string): Promise<ActionResult> 
   const res = await query<{ audio_path: string; image_path: string }>('SELECT audio_path, image_path FROM tracks WHERE id=$1', [trackId]);
   const track = res.rows[0];
   if (!track) return { ok: false, error: 'Track not found.' };
-  // DB cascades remove track_artists, album/playlist links, favourites, comments, reports, events.
+  // homepage_features has no FK — clear feature rows explicitly so orphans never linger.
+  // Album membership is independent of featuring: removing a feature never deletes a track,
+  // but permanently deleting a track does drop album_tracks links via FK cascade.
+  await query("DELETE FROM homepage_features WHERE feature_type='track' AND ref_id=$1", [trackId]);
   await query('DELETE FROM tracks WHERE id=$1', [trackId]);
   await deleteObject(track.audio_path);
   if (track.image_path) await deleteObject(track.image_path);
   revalidatePath('/');
   revalidatePath('/admin/tracks');
+  revalidatePath('/admin/featured');
+  revalidatePath('/admin/albums');
   return { ok: true };
 }
 
@@ -314,6 +319,8 @@ export async function reorderPlaylistsAction(orderedIds: string[]): Promise<Acti
 }
 
 // ---------- Homepage features ----------
+// Featured rows are a separate list from albums/playlists. Toggling a feature only
+// writes homepage_features — it never deletes tracks or album_tracks rows.
 
 export async function toggleHomepageFeatureAction(
   featureType: 'track' | 'artist' | 'album' | 'playlist',
@@ -332,10 +339,54 @@ export async function toggleHomepageFeatureAction(
       [featureType, refId, pos.rows[0].n],
     );
   } else {
+    // Unfeature only — track remains in the library and in every album it belongs to.
     await query('DELETE FROM homepage_features WHERE feature_type=$1 AND ref_id=$2', [featureType, refId]);
   }
   revalidatePath('/');
+  revalidatePath('/admin/featured');
+  revalidatePath('/admin/tracks');
+  revalidatePath('/admin/albums');
+  revalidatePath('/admin/artists');
+  revalidatePath('/admin/playlists');
   return { ok: true };
+}
+
+/**
+ * Replace the featured-tracks list entirely. Does not touch tracks, albums, or
+ * other feature types (artists/albums/playlists stay as-is).
+ */
+export async function setFeaturedTracksAction(trackIds: string[]): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+  } catch {
+    return { ok: false, error: 'Admin only.' };
+  }
+  const unique = [...new Set(trackIds.filter(Boolean))];
+  if (unique.length > 0) {
+    const existing = await query<{ id: string }>('SELECT id FROM tracks WHERE id = ANY($1::uuid[])', [unique]);
+    const found = new Set(existing.rows.map((r) => r.id));
+    if (found.size !== unique.length) {
+      return { ok: false, error: 'One or more tracks were not found.' };
+    }
+  }
+  await withTransaction(async (client) => {
+    await client.query("DELETE FROM homepage_features WHERE feature_type = 'track'");
+    for (let i = 0; i < unique.length; i++) {
+      await client.query(
+        'INSERT INTO homepage_features (feature_type, ref_id, position) VALUES ($1,$2,$3)',
+        ['track', unique[i], i],
+      );
+    }
+  });
+  revalidatePath('/');
+  revalidatePath('/admin/featured');
+  revalidatePath('/admin/tracks');
+  return { ok: true };
+}
+
+/** Remove a track from the featured list only (alias for toggle off — never deletes the track). */
+export async function unfeatureTrackAction(trackId: string): Promise<ActionResult> {
+  return toggleHomepageFeatureAction('track', trackId, false);
 }
 
 // ---------- Users & invitations ----------

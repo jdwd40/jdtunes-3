@@ -15,7 +15,12 @@ export default async function AdminAlbumUploadPage() {
           <h1 className="text-2xl font-bold">Upload album</h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
             Pick a folder of MP3s — creates the artist (if needed), an album named after the folder, and one track per
-            song.
+            song. Album tracks are <strong className="text-[var(--text)]">not</strong> auto-featured on the homepage;
+            manage the homepage spotlight under{' '}
+            <Link href="/admin/featured" className="text-[var(--accent-light)] hover:underline">
+              Featured
+            </Link>
+            .
           </p>
         </div>
         <Link

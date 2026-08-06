@@ -237,7 +237,8 @@ export function AlbumUploadForm({ artists }: { artists: ArtistOption[] }) {
         <label className="mb-2 block text-sm font-medium">Album folder *</label>
         <p className="mb-2 text-xs text-[var(--text-dim)]">
           Choose a folder of MP3s. The folder name becomes the default album title; every MP3 is uploaded as a track in
-          order.
+          order. Tracks stay on the album only — they are not added to the homepage featured list unless you star them
+          under Featured.
         </p>
         <input
           ref={folderRef}

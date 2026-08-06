@@ -67,12 +67,17 @@ export function TrackAdminList({ tracks }: { tracks: AdminTrackRow[] }) {
                 <td className="px-3 py-2">
                   <div className="flex items-center justify-end gap-2">
                     <button
-                      title={t.featured ? 'Unfeature from homepage' : 'Feature on homepage'}
+                      title={
+                        t.featured
+                          ? 'Unfeature from homepage only (keeps track + albums)'
+                          : 'Feature on homepage (does not change albums)'
+                      }
                       disabled={pending}
                       onClick={() =>
                         startTransition(async () => {
                           const res = await toggleHomepageFeatureAction('track', t.id, !t.featured);
                           if (!res.ok) toast.error(res.error);
+                          else toast.success(t.featured ? 'Removed from featured.' : 'Added to featured.');
                           router.refresh();
                         })
                       }
@@ -84,10 +89,17 @@ export function TrackAdminList({ tracks }: { tracks: AdminTrackRow[] }) {
                       <Pencil size={16} />
                     </a>
                     <button
-                      title="Delete permanently"
+                      title="Delete track permanently from library and albums"
                       disabled={pending}
                       onClick={() => {
-                        if (!confirm(`Permanently delete “${t.title}”? This removes audio, cover, comments and favourites.`)) return;
+                        if (
+                          !confirm(
+                            `Permanently delete “${t.title}” from the library?\n\n` +
+                              `This removes audio, cover, comments, favourites, and album/playlist links.\n\n` +
+                              `To only remove it from the homepage featured list, cancel and use the star instead.`,
+                          )
+                        )
+                          return;
                         startTransition(async () => {
                           const res = await deleteTrackAction(t.id);
                           if (!res.ok) toast.error(res.error);

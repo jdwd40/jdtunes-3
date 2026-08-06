@@ -113,7 +113,14 @@ export function TrackEditForm({ track }: { track: TrackEditData }) {
         <button
           disabled={pending}
           onClick={() => {
-            if (!confirm('Permanently delete this track? Audio, cover, comments, favourites and all album/playlist links are removed. This cannot be undone.')) return;
+            if (
+              !confirm(
+                'Permanently delete this track from the library?\n\n' +
+                  'Audio, cover, comments, favourites and all album/playlist links are removed.\n\n' +
+                  'This is not the same as unfeaturing — to only remove it from the homepage featured list, cancel and use Admin → Featured.',
+              )
+            )
+              return;
             startTransition(async () => {
               const res = await deleteTrackAction(track.id);
               if (!res.ok) {

@@ -27,9 +27,25 @@ export default async function AdminTracksPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Tracks</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold">Tracks</h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Library catalogue. Star = homepage featured only. Trash = permanent delete (also removes from albums).
+            Manage the featured list separately under{' '}
+            <Link href="/admin/featured" className="text-[var(--accent-light)] hover:underline">
+              Featured
+            </Link>
+            .
+          </p>
+        </div>
         <div className="flex gap-2">
+          <Link
+            href="/admin/featured"
+            className="rounded-md border border-[var(--border-light)] px-4 py-2 text-sm font-medium hover:border-[var(--accent)]"
+          >
+            Featured list
+          </Link>
           <Link
             href="/admin/albums/upload"
             className="rounded-md border border-[var(--border-light)] px-4 py-2 text-sm font-medium hover:border-[var(--accent)]"
