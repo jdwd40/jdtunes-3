@@ -133,7 +133,7 @@ export function PlayerBar() {
           <button
             onClick={player.togglePlay}
             aria-label={playing ? 'Pause' : 'Play'}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
             {playing ? <Pause size={18} /> : <Play size={18} className="ml-0.5" />}
           </button>

@@ -24,7 +24,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           autoFocus
           className="w-full max-w-lg rounded-md border border-[var(--border)] bg-[var(--bg-elev)] px-4 py-2 text-sm outline-none focus:border-[var(--accent)]"
         />
-        <button type="submit" className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]">
+        <button type="submit" className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]">
           Search
         </button>
       </form>

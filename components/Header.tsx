@@ -7,8 +7,10 @@ export async function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-        <Link href="/" className="text-lg font-bold tracking-tight text-[var(--accent-light)]">
-          JDTunes
+        <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight text-[var(--accent-light)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-32.png" alt="" width={26} height={26} className="rounded-md" />
+          Freqdom
         </Link>
         <nav className="flex flex-1 items-center gap-4 text-sm">
           <Link href="/" className="text-[var(--text-muted)] hover:text-[var(--text)]">
@@ -39,7 +41,7 @@ export async function Header() {
           ) : (
             <Link
               href="/login"
-              className="rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)]"
+              className="rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
             >
               Sign in
             </Link>

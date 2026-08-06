@@ -4,17 +4,18 @@
   --font-geist-sans: var(--font-geist-sans);
   --font-geist-mono: var(--font-geist-mono);
   
-  /* Dark music theme */
-  --bg: #0a0a0f;
-  --bg-elev: #111113;
-  --bg-elev2: #18181b;
-  --surface: #1f1f23;
-  --text: #ededf0;
+  /* Freqdom dark theme (Suno-inspired: near-black + mint) */
+  --bg: #0f0f11;
+  --bg-elev: #1a1a1c;
+  --bg-elev2: #202024;
+  --surface: #26262a;
+  --text: #e5e5e5;
   --text-muted: #a1a1aa;
   --text-dim: #71717a;
-  --accent: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-light: #a5b4fc;
+  --accent: #25f2a4;
+  --accent-hover: #5df7ba;
+  --accent-light: #8affce;
+  --accent-contrast: #06281a;
   --success: #22c55e;
   --warning: #eab308;
   --danger: #ef4444;
@@ -97,7 +98,8 @@ input:focus, textarea:focus, select:focus {
 
 .btn-primary {
   background: var(--accent);
-  color: white;
+  color: var(--accent-contrast);
+  font-weight: 600;
 }
 
 .btn-primary:hover {
@@ -187,7 +189,7 @@ input:focus, textarea:focus, select:focus {
 /* Drag and drop styles */
 .drop-target {
   border: 2px dashed var(--accent);
-  background: rgba(99, 102, 241, 0.05);
+  background: rgba(37, 242, 164, 0.06);
 }
 
 .dragging {

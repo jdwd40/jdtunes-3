@@ -98,7 +98,7 @@ export function CollectionArranger({
               <button
                 onClick={save}
                 disabled={pending}
-                className="rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+                className="rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
               >
                 {pending ? 'Saving…' : 'Save order'}
               </button>

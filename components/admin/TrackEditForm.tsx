@@ -103,7 +103,7 @@ export function TrackEditForm({ track }: { track: TrackEditData }) {
         <button
           onClick={save}
           disabled={pending}
-          className="rounded-md bg-[var(--accent)] px-6 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+          className="rounded-md bg-[var(--accent)] px-6 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
         >
           {pending ? 'Saving…' : 'Save changes'}
         </button>

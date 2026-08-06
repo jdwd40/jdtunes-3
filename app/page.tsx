@@ -13,7 +13,7 @@ export default async function HomePage() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="mb-1 text-2xl font-bold">JDTunes</h1>
+        <h1 className="mb-1 text-2xl font-bold">Freqdom</h1>
         <p className="text-sm text-[var(--text-muted)]">Original music, albums and curated playlists.</p>
       </section>
 

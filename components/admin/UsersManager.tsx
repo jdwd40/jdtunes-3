@@ -59,7 +59,7 @@ export function UsersManager({ users, invites }: { users: AdminUserRow[]; invite
                 router.refresh();
               })
             }
-            className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
           >
             Create invite
           </button>
@@ -101,7 +101,7 @@ export function UsersManager({ users, invites }: { users: AdminUserRow[]; invite
                 router.refresh();
               })
             }
-            className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
           >
             Create user
           </button>

@@ -80,7 +80,7 @@ export function CollectionManager({ kind, items }: { kind: 'album' | 'playlist';
 
   return (
     <div className="space-y-4">
-      <button onClick={() => setCreating(true)} className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]">
+      <button onClick={() => setCreating(true)} className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]">
         + New {kind}
       </button>
 
@@ -95,7 +95,7 @@ export function CollectionManager({ kind, items }: { kind: 'album' | 'playlist';
           />
           <ImageUploadButton label="Cover image" onUploaded={(p) => setCoverPath(p)} />
           <div className="flex gap-2">
-            <button onClick={create} disabled={pending || !title.trim()} className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm text-white disabled:opacity-50">
+            <button onClick={create} disabled={pending || !title.trim()} className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm text-[var(--accent-contrast)] disabled:opacity-50">
               {pending ? 'Creating…' : 'Create'}
             </button>
             <button onClick={() => setCreating(false)} className="rounded-md border border-[var(--border-light)] px-4 py-1.5 text-sm">

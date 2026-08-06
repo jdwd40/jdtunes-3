@@ -87,7 +87,7 @@ export function UploadForm({ albums }: { albums: AlbumOption[] }) {
           type="file"
           accept="audio/mpeg,.mp3"
           onChange={(e) => setAudioName(e.target.files?.[0]?.name || null)}
-          className="block w-full text-sm text-[var(--text-muted)] file:mr-3 file:rounded-md file:border-0 file:bg-[var(--accent)] file:px-4 file:py-2 file:text-sm file:text-white hover:file:bg-[var(--accent-hover)]"
+          className="block w-full text-sm text-[var(--text-muted)] file:mr-3 file:rounded-md file:border-0 file:bg-[var(--accent)] file:px-4 file:py-2 file:text-sm file:text-[var(--accent-contrast)] hover:file:bg-[var(--accent-hover)]"
         />
         {audioName && <p className="mt-1 text-xs text-[var(--text-dim)]">{audioName}</p>}
       </div>
@@ -152,7 +152,7 @@ export function UploadForm({ albums }: { albums: AlbumOption[] }) {
       <button
         onClick={submit}
         disabled={busy}
-        className="rounded-md bg-[var(--accent)] px-6 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+        className="rounded-md bg-[var(--accent)] px-6 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
       >
         {busy ? `Uploading… ${progress}%` : 'Upload & publish'}
       </button>

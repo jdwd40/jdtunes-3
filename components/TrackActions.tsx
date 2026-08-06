@@ -15,7 +15,7 @@ export function PlayTrackButton({ track, size = 16, className = '' }: { track: Q
         playTrack(track);
       }}
       aria-label={`Play ${track.title}`}
-      className={`flex items-center justify-center rounded-full bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] ${className}`}
+      className={`flex items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] ${className}`}
     >
       <Play size={size} className={isCurrent && playing ? 'hidden' : 'ml-0.5'} />
       <span className={isCurrent && playing ? 'text-xs font-bold' : 'hidden'}>▮▮</span>
@@ -47,7 +47,7 @@ export function PlayAllButton({ tracks, label = 'Play all' }: { tracks: QueueTra
   return (
     <button
       onClick={() => playAll(tracks, 0)}
-      className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]"
+      className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
     >
       <Play size={16} /> {label}
     </button>

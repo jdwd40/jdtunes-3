@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const artists = track.artists.map((a) => a.name).join(', ');
   return {
     title: `${track.title} — ${artists}`,
-    description: track.description || `Listen to ${track.title} by ${artists} on JDTunes.`,
+    description: track.description || `Listen to ${track.title} by ${artists} on Freqdom.`,
     openGraph: {
       title: `${track.title} — ${artists}`,
       images: track.image_path ? [getPublicImageUrl(track.image_path) || ''] : [],

@@ -45,7 +45,7 @@ export default async function AdminDashboard() {
         <h1 className="text-2xl font-bold">Dashboard</h1>
         <Link
           href="/admin/tracks/new"
-          className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]"
+          className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
         >
           + Upload track
         </Link>

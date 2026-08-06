@@ -67,7 +67,7 @@ export function CommentsSection({
           <button
             type="submit"
             disabled={pending || !body.trim()}
-            className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
           >
             Post comment
           </button>
@@ -143,7 +143,7 @@ export function CommentsSection({
                     />
                     <div className="flex gap-2">
                       <button
-                        className="rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-white"
+                        className="rounded-md bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--accent-contrast)]"
                         disabled={pending}
                         onClick={() => {
                           run(() => editCommentAction(c.id, editBody));

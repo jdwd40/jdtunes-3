@@ -29,7 +29,7 @@ export default async function AdminTracksPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Tracks</h1>
-        <Link href="/admin/tracks/new" className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]">
+        <Link href="/admin/tracks/new" className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]">
           + Upload track
         </Link>
       </div>

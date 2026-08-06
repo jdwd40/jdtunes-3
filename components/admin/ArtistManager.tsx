@@ -59,7 +59,7 @@ export function ArtistManager({ artists }: { artists: AdminArtistRow[] }) {
 
   return (
     <div className="space-y-4">
-      <button onClick={startCreate} className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]">
+      <button onClick={startCreate} className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]">
         + New artist
       </button>
 
@@ -70,7 +70,7 @@ export function ArtistManager({ artists }: { artists: AdminArtistRow[] }) {
           <textarea className={inputCls} placeholder="Bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} />
           <ImageUploadButton currentUrl={editing?.image_url} label="Artist image" onUploaded={(p) => setImagePath(p)} />
           <div className="flex gap-2">
-            <button onClick={save} disabled={pending || !name.trim()} className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm text-white disabled:opacity-50">
+            <button onClick={save} disabled={pending || !name.trim()} className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm text-[var(--accent-contrast)] disabled:opacity-50">
               {pending ? 'Saving…' : 'Save'}
             </button>
             <button onClick={() => { setEditing(null); setCreating(false); }} className="rounded-md border border-[var(--border-light)] px-4 py-1.5 text-sm">
