@@ -1,4 +1,4 @@
-// Core domain types for JDTunes 3 (Supabase compatible schema)
+// Core domain types for Freqdom Player (Supabase compatible schema)
 
 export type UUID = string;
 

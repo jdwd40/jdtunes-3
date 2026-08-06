@@ -92,6 +92,76 @@ export async function getAllAlbums(): Promise<Album[]> {
   return res.rows;
 }
 
+/** Distinct artist names across a set of tracks, in first-appearance order. */
+export function artistNamesFromTracks(tracks: { artists: { name: string }[] }[]): string {
+  const names: string[] = [];
+  for (const t of tracks) {
+    for (const a of t.artists || []) {
+      if (a?.name && !names.includes(a.name)) names.push(a.name);
+    }
+  }
+  if (names.length === 0) return '';
+  if (names.length <= 2) return names.join(', ');
+  return `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
+}
+
+/** An album plus everything the browse grid needs, including a ready-to-play queue. */
+export interface BrowseAlbum {
+  id: string;
+  title: string;
+  slug: string;
+  coverUrl: string | null;
+  artistNames: string;
+  trackCount: number;
+  durationSeconds: number;
+  tracks: QueueTrack[];
+}
+
+/**
+ * All albums with track counts, artist names and playable queues, in two queries
+ * (no per-album round trip) so "Play album" can start without a second fetch.
+ */
+export async function getAlbumsForBrowse(): Promise<BrowseAlbum[]> {
+  const albums = await getAllAlbums();
+  if (albums.length === 0) return [];
+
+  const res = await query(
+    `SELECT at.album_id, at.position AS album_position, t.*, COALESCE(
+       json_agg(json_build_object('id', a.id, 'name', a.name, 'slug', a.slug, 'image_path', a.image_path, 'bio', a.bio)
+         ORDER BY ta.position) FILTER (WHERE a.id IS NOT NULL),
+       '[]'
+     ) AS artists
+     FROM album_tracks at
+     JOIN tracks t ON t.id = at.track_id
+     LEFT JOIN track_artists ta ON ta.track_id = t.id
+     LEFT JOIN artists a ON a.id = ta.artist_id
+     GROUP BY at.album_id, at.position, t.id
+     ORDER BY at.album_id, at.position`,
+  );
+
+  const byAlbum = new Map<string, TrackWithArtists[]>();
+  for (const row of res.rows) {
+    const albumId = (row as { album_id: string }).album_id;
+    const list = byAlbum.get(albumId);
+    if (list) list.push(mapTrack(row));
+    else byAlbum.set(albumId, [mapTrack(row)]);
+  }
+
+  return albums.map((al) => {
+    const tracks = byAlbum.get(al.id) || [];
+    return {
+      id: al.id,
+      title: al.title,
+      slug: al.slug,
+      coverUrl: getPublicImageUrl(al.cover_path),
+      artistNames: artistNamesFromTracks(tracks),
+      trackCount: tracks.length,
+      durationSeconds: tracks.reduce((s, t) => s + (t.duration_seconds || 0), 0),
+      tracks: tracks.map(toQueueTrack),
+    };
+  });
+}
+
 export async function getPlaylistBySlug(slug: string): Promise<PlaylistWithTracks | null> {
   const res = await query<Playlist>('SELECT * FROM playlists WHERE slug = $1', [slug]);
   const playlist = res.rows[0];

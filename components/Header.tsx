@@ -10,7 +10,7 @@ export async function Header() {
         <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight text-[var(--accent-light)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-32.png" alt="" width={26} height={26} className="rounded-md" />
-          Freqdom
+          <span className="whitespace-nowrap">Freqdom Player</span>
         </Link>
         <nav className="flex flex-1 items-center gap-4 text-sm">
           <Link href="/" className="text-[var(--text-muted)] hover:text-[var(--text)]">

@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { searchCatalogue, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
-import { TrackRow, EmptyState } from '@/components/TrackCard';
+import { EmptyState } from '@/components/TrackCard';
+import { TrackList } from '@/components/TrackList';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,11 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             {results.tracks.length === 0 ? (
               <EmptyState title={`No tracks match “${queryText}”`} />
             ) : (
-              <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-elev)]">
-                {results.tracks.map((t) => (
-                  <TrackRow key={t.id} track={toQueueTrack(t)} />
-                ))}
-              </div>
+              <TrackList tracks={results.tracks.map(toQueueTrack)} numbered={false} />
             )}
           </section>
           <section>

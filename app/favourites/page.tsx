@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { getFavouriteTracks, toQueueTrack } from '@/lib/catalogue';
-import { TrackRow, EmptyState } from '@/components/TrackCard';
+import { EmptyState } from '@/components/TrackCard';
+import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
 
 export const dynamic = 'force-dynamic';
@@ -22,11 +23,7 @@ export default async function FavouritesPage() {
       {tracks.length === 0 ? (
         <EmptyState title="No favourites yet" hint="Tap the heart on any track to save it here." />
       ) : (
-        <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-elev)]">
-          {queue.map((t, i) => (
-            <TrackRow key={t.id} track={t} index={i} />
-          ))}
-        </div>
+        <TrackList tracks={queue} />
       )}
     </div>
   );

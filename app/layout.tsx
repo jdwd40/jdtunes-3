@@ -21,16 +21,16 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:4201'),
   title: {
-    default: 'Freqdom',
-    template: '%s · Freqdom',
+    default: 'Freqdom Player',
+    template: '%s · Freqdom Player',
   },
-  description: 'Freqdom — self-hosted music for original tracks, albums and curated playlists.',
+  description: 'Freqdom Player — self-hosted music for original tracks, albums and curated playlists.',
   icons: {
     icon: '/favicon.ico',
     apple: '/brand/apple-touch-icon.png',
   },
   openGraph: {
-    siteName: 'Freqdom',
+    siteName: 'Freqdom Player',
     images: ['/brand/og.png'],
   },
 };

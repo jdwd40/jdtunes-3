@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test against a running JDTunes 3 server.
+// Smoke test against a running Freqdom Player server.
 // Usage: BASE_URL=http://127.0.0.1:4201 node scripts/smoke.mjs
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:4201').replace(/\/$/, '');
 
@@ -30,7 +30,7 @@ await check('GET / renders home', async () => {
   const res = await fetch(`${BASE}/`);
   expect(res.status === 200, `status ${res.status}`);
   const html = await res.text();
-  expect(html.includes('JDTunes'), 'missing brand');
+  expect(html.includes('Freqdom Player'), 'missing brand');
 });
 
 await check('GET /search renders', async () => {

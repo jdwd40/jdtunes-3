@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { AUDIO_PLAY_EVENT, YT_PLAY_EVENT } from '@/lib/player-queue';
 
 declare global {
   interface Window {
@@ -22,8 +23,8 @@ declare global {
 
 /**
  * YouTube embed coordinated with the audio player:
- * - Starting the video dispatches 'jdtunes:yt-play' (audio pauses).
- * - 'jdtunes:audio-play' pauses the video.
+ * - Starting the video dispatches `freqdom:yt-play` (audio pauses).
+ * - `freqdom:audio-play` pauses the video.
  */
 export function YouTubeEmbed({ videoId }: { videoId: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -40,7 +41,7 @@ export function YouTubeEmbed({ videoId }: { videoId: string }) {
         events: {
           onStateChange: (e) => {
             if (e.data === 1) {
-              window.dispatchEvent(new CustomEvent('jdtunes:yt-play'));
+              window.dispatchEvent(new CustomEvent(YT_PLAY_EVENT));
             }
           },
         },
@@ -63,10 +64,10 @@ export function YouTubeEmbed({ videoId }: { videoId: string }) {
     }
 
     const onAudioPlay = () => playerRef.current?.pauseVideo();
-    window.addEventListener('jdtunes:audio-play', onAudioPlay);
+    window.addEventListener(AUDIO_PLAY_EVENT, onAudioPlay);
     return () => {
       cancelled = true;
-      window.removeEventListener('jdtunes:audio-play', onAudioPlay);
+      window.removeEventListener(AUDIO_PLAY_EVENT, onAudioPlay);
       playerRef.current?.destroy();
       playerRef.current = null;
     };

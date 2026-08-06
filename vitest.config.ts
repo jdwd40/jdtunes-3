@@ -8,7 +8,9 @@ export default defineConfig({
     },
   },
   test: {
+    // Node by default; component tests opt into jsdom with a
+    // `// @vitest-environment jsdom` docblock.
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
   },
 });

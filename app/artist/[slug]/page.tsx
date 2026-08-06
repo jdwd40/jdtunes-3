@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getArtistBySlug, getTracksByArtist, getAlbumsByArtist, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
-import { TrackRow, EmptyState } from '@/components/TrackCard';
+import { EmptyState } from '@/components/TrackCard';
+import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
   const artist = await getArtistBySlug(slug);
   if (!artist) notFound();
   const [tracks, albums] = await Promise.all([getTracksByArtist(artist.id), getAlbumsByArtist(artist.id)]);
+  const queue = tracks.map(toQueueTrack);
 
   return (
     <div className="space-y-8">
@@ -32,7 +34,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
         <div className="flex flex-col justify-center gap-2">
           <h1 className="text-3xl font-bold">{artist.name}</h1>
           {artist.bio && <p className="max-w-2xl whitespace-pre-wrap text-sm text-[var(--text-muted)]">{artist.bio}</p>}
-          {tracks.length > 0 && <PlayAllButton tracks={tracks.map(toQueueTrack)} label="Play all tracks" />}
+          {tracks.length > 0 && <PlayAllButton tracks={queue} label="Play all tracks" />}
         </div>
       </div>
 
@@ -41,11 +43,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
         {tracks.length === 0 ? (
           <EmptyState title="No tracks for this artist yet" />
         ) : (
-          <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-elev)]">
-            {tracks.map((t, i) => (
-              <TrackRow key={t.id} track={toQueueTrack(t)} index={i} />
-            ))}
-          </div>
+          <TrackList tracks={queue} />
         )}
       </section>
 

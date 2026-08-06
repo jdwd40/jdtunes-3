@@ -2,9 +2,10 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getPlaylistBySlug, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
-import { TrackRow, EmptyState } from '@/components/TrackCard';
+import { EmptyState } from '@/components/TrackCard';
+import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
-import { formatDuration } from '@/lib/format';
+import { formatTotalDuration } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,10 +34,11 @@ export default async function PlaylistPage({ params }: { params: Promise<{ slug:
           )}
         </div>
         <div className="flex flex-1 flex-col justify-end gap-3">
-          <span className="text-xs uppercase tracking-wider text-[var(--text-dim)]">Playlist</span>
-          <h1 className="text-3xl font-bold">{playlist.title}</h1>
+          <span className="text-xs font-medium uppercase tracking-[0.2em] text-[var(--accent)]">Playlist</span>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{playlist.title}</h1>
           <p className="text-xs text-[var(--text-dim)]">
-            {playlist.tracks.length} tracks · {formatDuration(totalSeconds)}
+            {playlist.tracks.length} {playlist.tracks.length === 1 ? 'track' : 'tracks'}
+            {totalSeconds > 0 && ` · ${formatTotalDuration(totalSeconds)}`}
           </p>
           {queue.length > 0 && <PlayAllButton tracks={queue} label="Play playlist" />}
         </div>
@@ -45,11 +47,7 @@ export default async function PlaylistPage({ params }: { params: Promise<{ slug:
       {playlist.tracks.length === 0 ? (
         <EmptyState title="This playlist has no tracks yet" />
       ) : (
-        <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-elev)]">
-          {queue.map((t, i) => (
-            <TrackRow key={t.id} track={t} index={i} />
-          ))}
-        </div>
+        <TrackList tracks={queue} />
       )}
     </div>
   );

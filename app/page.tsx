@@ -1,73 +1,84 @@
 import Link from 'next/link';
-import { getHomepageFeatures, getLatestTracks, toQueueTrack } from '@/lib/catalogue';
+import { getAlbumsForBrowse, getHomepageFeatures, getLatestTracks, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
-import { TrackCard, TrackRow, EmptyState } from '@/components/TrackCard';
+import { TrackCard, EmptyState } from '@/components/TrackCard';
+import { TrackList } from '@/components/TrackList';
+import { AlbumCard } from '@/components/AlbumCard';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const [features, latest] = await Promise.all([getHomepageFeatures(), getLatestTracks(12)]);
-  const hasFeatured =
-    features.tracks.length + features.artists.length + features.albums.length + features.playlists.length > 0;
+  const [features, albums, latest] = await Promise.all([
+    getHomepageFeatures(),
+    getAlbumsForBrowse(),
+    getLatestTracks(8),
+  ]);
+
+  const featuredTracks = features.tracks.map(toQueueTrack);
+  const latestTracks = latest.map(toQueueTrack);
+  const featuredAlbumIds = new Set(features.albums.map((a) => a.id));
+  // Featured albums lead the browse grid; everything else keeps its admin order.
+  const sortedAlbums = [
+    ...albums.filter((a) => featuredAlbumIds.has(a.id)),
+    ...albums.filter((a) => !featuredAlbumIds.has(a.id)),
+  ];
 
   return (
-    <div className="space-y-10">
-      <section>
-        <h1 className="mb-1 text-2xl font-bold">Freqdom</h1>
-        <p className="text-sm text-[var(--text-muted)]">Original music, albums and curated playlists.</p>
+    <div className="space-y-12">
+      <section className="rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--bg-elev)] to-[var(--bg)] px-5 py-8 sm:px-8 sm:py-10">
+        <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-[var(--accent)]">Freqdom Player</p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Original music, on your own frequency.</h1>
+        <p className="mt-2 max-w-xl text-sm text-[var(--text-muted)]">
+          Albums, tracks and curated playlists — streamed straight from the Freqdom library.
+        </p>
       </section>
 
-      {features.tracks.length > 0 && (
+      {featuredTracks.length > 0 && (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Featured tracks</h2>
+          <SectionHeading title="Featured tracks" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {features.tracks.map((t) => (
-              <TrackCard key={t.id} track={toQueueTrack(t)} />
+            {featuredTracks.map((t, i) => (
+              <TrackCard key={t.id} track={t} list={featuredTracks} index={i} />
             ))}
           </div>
         </section>
       )}
 
+      <section>
+        <SectionHeading title="Albums" count={sortedAlbums.length} />
+        {sortedAlbums.length === 0 ? (
+          <EmptyState title="No albums yet" hint="Albums appear here as soon as they are published." />
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+            {sortedAlbums.map((album) => (
+              <AlbumCard key={album.id} album={album} featured={featuredAlbumIds.has(album.id)} />
+            ))}
+          </div>
+        )}
+      </section>
+
       {features.artists.length > 0 && (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Featured artists</h2>
+          <SectionHeading title="Featured artists" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {features.artists.map((a) => (
               <Link
                 key={a.id}
                 href={`/artist/${a.slug}`}
-                className="rounded-lg border border-[var(--border)] bg-[var(--bg-elev)] p-3 text-center transition hover:border-[var(--border-light)] hover:bg-[var(--bg-elev2)]"
+                className="rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] p-3 text-center transition hover:-translate-y-0.5 hover:border-[var(--border-light)] hover:bg-[var(--bg-elev2)]"
               >
                 <div className="mx-auto mb-2 aspect-square w-2/3 overflow-hidden rounded-full bg-[var(--surface)]">
                   {a.image_path && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={getPublicImageUrl(a.image_path) || ''} alt={a.name} className="h-full w-full object-cover" loading="lazy" />
+                    <img
+                      src={getPublicImageUrl(a.image_path) || ''}
+                      alt={a.name}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                    />
                   )}
                 </div>
-                <span className="text-sm font-medium">{a.name}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {features.albums.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-lg font-semibold">Featured albums</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {features.albums.map((al) => (
-              <Link
-                key={al.id}
-                href={`/album/${al.slug}`}
-                className="rounded-lg border border-[var(--border)] bg-[var(--bg-elev)] p-3 transition hover:border-[var(--border-light)] hover:bg-[var(--bg-elev2)]"
-              >
-                <div className="mb-2 aspect-square overflow-hidden rounded-md bg-[var(--surface)]">
-                  {al.cover_path && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={getPublicImageUrl(al.cover_path) || ''} alt={al.title} className="h-full w-full object-cover" loading="lazy" />
-                  )}
-                </div>
-                <span className="text-sm font-medium">{al.title}</span>
+                <span className="truncate text-sm font-medium">{a.name}</span>
               </Link>
             ))}
           </div>
@@ -76,44 +87,53 @@ export default async function HomePage() {
 
       {features.playlists.length > 0 && (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Featured playlists</h2>
+          <SectionHeading title="Featured playlists" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {features.playlists.map((p) => (
               <Link
                 key={p.id}
                 href={`/playlist/${p.slug}`}
-                className="rounded-lg border border-[var(--border)] bg-[var(--bg-elev)] p-3 transition hover:border-[var(--border-light)] hover:bg-[var(--bg-elev2)]"
+                className="rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] p-3 transition hover:-translate-y-0.5 hover:border-[var(--border-light)] hover:bg-[var(--bg-elev2)]"
               >
-                <div className="mb-2 flex aspect-square items-center justify-center overflow-hidden rounded-md bg-[var(--surface)] text-3xl text-[var(--text-dim)]">
+                <div className="mb-2 flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-[var(--surface)] text-3xl text-[var(--text-dim)]">
                   {p.cover_path ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={getPublicImageUrl(p.cover_path) || ''} alt={p.title} className="h-full w-full object-cover" loading="lazy" />
+                    <img
+                      src={getPublicImageUrl(p.cover_path) || ''}
+                      alt={p.title}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                    />
                   ) : (
                     '≡'
                   )}
                 </div>
-                <span className="text-sm font-medium">{p.title}</span>
+                <span className="truncate text-sm font-medium">{p.title}</span>
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">Latest tracks</h2>
-        {latest.length === 0 ? (
-          <EmptyState
-            title="No tracks yet"
-            hint={hasFeatured ? undefined : 'Once the first tracks are published they will appear here.'}
-          />
-        ) : (
-          <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-elev)]">
-            {latest.map((t, i) => (
-              <TrackRow key={t.id} track={toQueueTrack(t)} index={i} />
-            ))}
-          </div>
-        )}
-      </section>
+      {latestTracks.length > 0 && (
+        <section>
+          <SectionHeading title="Latest tracks" />
+          <TrackList tracks={latestTracks} />
+        </section>
+      )}
+
+      {sortedAlbums.length === 0 && latestTracks.length === 0 && featuredTracks.length === 0 && (
+        <EmptyState title="The library is empty" hint="Once the first tracks are published they will appear here." />
+      )}
+    </div>
+  );
+}
+
+function SectionHeading({ title, count }: { title: string; count?: number }) {
+  return (
+    <div className="mb-4 flex items-baseline gap-2">
+      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+      {count !== undefined && count > 0 && <span className="text-xs text-[var(--text-dim)]">{count}</span>}
     </div>
   );
 }
