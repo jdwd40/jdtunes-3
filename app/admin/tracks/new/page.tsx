@@ -1,11 +1,13 @@
 import { getAllAlbums } from '@/lib/catalogue';
+import { getAdminSite } from '@/lib/site';
 import { UploadForm } from '@/components/admin/UploadForm';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · Upload track' };
 
 export default async function AdminUploadPage() {
-  const albums = await getAllAlbums();
+  const site = await getAdminSite();
+  const albums = await getAllAlbums(site.id);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Upload track</h1>

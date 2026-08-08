@@ -5,6 +5,7 @@ import { Download } from 'lucide-react';
 import { getTrackById, getCommentsForTrack, getFavouriteTrackIds, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
 import { getCurrentUser } from '@/lib/auth';
+import { getActiveSite } from '@/lib/site';
 import { PlayTrackButton, AddToQueueButton } from '@/components/TrackActions';
 import { FavouriteButton } from '@/components/FavouriteButton';
 import { CommentsSection } from '@/components/CommentsSection';
@@ -15,7 +16,8 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const track = await getTrackById(id);
+  const site = await getActiveSite();
+  const track = await getTrackById(site.id, id);
   if (!track) return { title: 'Track not found' };
   const artists = track.artists.map((a) => a.name).join(', ');
   return {
@@ -30,7 +32,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function TrackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [track, user] = await Promise.all([getTrackById(id), getCurrentUser()]);
+  const site = await getActiveSite();
+  const [track, user] = await Promise.all([getTrackById(site.id, id), getCurrentUser()]);
   if (!track) notFound();
 
   const [comments, favIds] = await Promise.all([

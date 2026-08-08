@@ -1,28 +1,51 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
 import { requireAdmin, createInvitation, createProfile, setPassword, disableUser, enableUser } from '@/lib/auth';
 import { query, withTransaction } from '@/lib/db';
 import { deleteObject } from '@/lib/storage';
 import { slugify, uniqueSlug } from '@/lib/slug';
+import { ADMIN_SITE_COOKIE, getAdminSite, getSiteBySlug } from '@/lib/site';
 import type { ActionResult } from './social';
 
 export type { ActionResult };
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
-async function newSlug(table: 'artists' | 'albums' | 'playlists', name: string): Promise<string> {
+/** Switch the admin-selected site (httpOnly cookie); scopes every admin page/action below. */
+export async function setAdminSite(siteSlug: string): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+  } catch {
+    return { ok: false, error: 'Admin only.' };
+  }
+  const site = await getSiteBySlug(siteSlug);
+  if (!site) return { ok: false, error: 'Unknown site.' };
+  const cookieStore = await cookies();
+  cookieStore.set(ADMIN_SITE_COOKIE, site.slug, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 60 * 60 * 24 * 365,
+    path: '/',
+  });
+  revalidatePath('/admin', 'layout');
+  return { ok: true };
+}
+
+async function newSlug(table: 'artists' | 'albums' | 'playlists', name: string, siteId: string): Promise<string> {
   const base = slugify(name);
-  const res = await query<{ slug: string }>(`SELECT slug FROM ${table}`);
+  const res = await query<{ slug: string }>(`SELECT slug FROM ${table} WHERE site_id = $1`, [siteId]);
   return uniqueSlug(base, res.rows.map((r) => r.slug));
 }
 
-async function findOrCreateArtist(name: string): Promise<string> {
+async function findOrCreateArtist(name: string, siteId: string): Promise<string> {
   const trimmed = name.trim();
-  const res = await query<{ id: string }>('SELECT id FROM artists WHERE lower(name) = lower($1)', [trimmed]);
+  const res = await query<{ id: string }>('SELECT id FROM artists WHERE lower(name) = lower($1) AND site_id = $2', [trimmed, siteId]);
   if (res.rows[0]) return res.rows[0].id;
-  const slug = await newSlug('artists', trimmed);
-  const ins = await query<{ id: string }>('INSERT INTO artists (name, slug) VALUES ($1, $2) RETURNING id', [trimmed, slug]);
+  const slug = await newSlug('artists', trimmed, siteId);
+  const ins = await query<{ id: string }>('INSERT INTO artists (name, slug, site_id) VALUES ($1, $2, $3) RETURNING id', [trimmed, slug, siteId]);
   return ins.rows[0].id;
 }
 
@@ -37,17 +60,18 @@ export async function updateTrackAction(
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   const yt = fields.youtube_id?.trim() || null;
   if (yt && !YT_ID.test(yt)) return { ok: false, error: 'YouTube ID must be 11 characters (A-Z, 0-9, -, _).' };
   if (fields.title !== undefined && !fields.title.trim()) return { ok: false, error: 'Title is required.' };
-  await query(
+  const res = await query(
     `UPDATE tracks SET
        title = COALESCE($2, title),
        genre = $3,
        description = $4,
        lyrics = $5,
        youtube_id = $6
-     WHERE id = $1`,
+     WHERE id = $1 AND site_id = $7`,
     [
       trackId,
       fields.title?.trim() || null,
@@ -55,8 +79,10 @@ export async function updateTrackAction(
       fields.description?.trim() || null,
       fields.lyrics?.trim() || null,
       yt,
+      site.id,
     ],
   );
+  if (res.rowCount === 0) return { ok: false, error: 'Track not found.' };
   revalidatePath(`/track/${trackId}`);
   revalidatePath('/admin/tracks');
   revalidatePath('/');
@@ -69,12 +95,15 @@ export async function setTrackArtistsAction(trackId: string, artistNames: string
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
+  const owned = await query('SELECT 1 FROM tracks WHERE id=$1 AND site_id=$2', [trackId, site.id]);
+  if (!owned.rows[0]) return { ok: false, error: 'Track not found.' };
   const names = artistNames.map((n) => n.trim()).filter(Boolean);
   if (names.length === 0) return { ok: false, error: 'At least one artist is required.' };
   await withTransaction(async (client) => {
     await client.query('DELETE FROM track_artists WHERE track_id=$1', [trackId]);
     for (let i = 0; i < names.length; i++) {
-      const artistId = await findOrCreateArtist(names[i]);
+      const artistId = await findOrCreateArtist(names[i], site.id);
       await client.query('INSERT INTO track_artists (track_id, artist_id, position) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [trackId, artistId, i]);
     }
   });
@@ -89,7 +118,11 @@ export async function deleteTrackAction(trackId: string): Promise<ActionResult> 
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
-  const res = await query<{ audio_path: string; image_path: string }>('SELECT audio_path, image_path FROM tracks WHERE id=$1', [trackId]);
+  const site = await getAdminSite();
+  const res = await query<{ audio_path: string; image_path: string }>(
+    'SELECT audio_path, image_path FROM tracks WHERE id=$1 AND site_id=$2',
+    [trackId, site.id],
+  );
   const track = res.rows[0];
   if (!track) return { ok: false, error: 'Track not found.' };
   // homepage_features has no FK — clear feature rows explicitly so orphans never linger.
@@ -114,9 +147,11 @@ export async function setTrackImageAction(trackId: string, imagePath: string): P
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
-  const old = await query<{ image_path: string }>('SELECT image_path FROM tracks WHERE id=$1', [trackId]);
+  const site = await getAdminSite();
+  const old = await query<{ image_path: string }>('SELECT image_path FROM tracks WHERE id=$1 AND site_id=$2', [trackId, site.id]);
+  if (!old.rows[0]) return { ok: false, error: 'Track not found.' };
   await query('UPDATE tracks SET image_path=$2 WHERE id=$1', [trackId, imagePath]);
-  if (old.rows[0]?.image_path && old.rows[0].image_path !== imagePath) {
+  if (old.rows[0].image_path && old.rows[0].image_path !== imagePath) {
     await deleteObject(old.rows[0].image_path);
   }
   revalidatePath(`/track/${trackId}`);
@@ -134,22 +169,22 @@ export async function saveArtistAction(
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   const name = fields.name.trim();
   if (!name) return { ok: false, error: 'Name is required.' };
   if (id) {
-    await query('UPDATE artists SET name=$2, bio=$3, image_path=COALESCE($4, image_path) WHERE id=$1', [
-      id,
-      name,
-      fields.bio?.trim() || null,
-      fields.image_path ?? null,
-    ]);
+    const res = await query(
+      'UPDATE artists SET name=$2, bio=$3, image_path=COALESCE($4, image_path) WHERE id=$1 AND site_id=$5',
+      [id, name, fields.bio?.trim() || null, fields.image_path ?? null, site.id],
+    );
+    if (res.rowCount === 0) return { ok: false, error: 'Artist not found.' };
     revalidatePath('/admin/artists');
     return { ok: true, id };
   }
-  const slug = await newSlug('artists', name);
+  const slug = await newSlug('artists', name, site.id);
   const res = await query<{ id: string }>(
-    'INSERT INTO artists (name, slug, bio, image_path) VALUES ($1,$2,$3,$4) RETURNING id',
-    [name, slug, fields.bio?.trim() || null, fields.image_path ?? null],
+    'INSERT INTO artists (name, slug, bio, image_path, site_id) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+    [name, slug, fields.bio?.trim() || null, fields.image_path ?? null, site.id],
   );
   revalidatePath('/admin/artists');
   return { ok: true, id: res.rows[0].id };
@@ -161,12 +196,14 @@ export async function deleteArtistAction(id: string): Promise<ActionResult> {
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
+  const owned = await query<{ image_path: string | null }>('SELECT image_path FROM artists WHERE id=$1 AND site_id=$2', [id, site.id]);
+  if (!owned.rows[0]) return { ok: false, error: 'Artist not found.' };
   const used = await query('SELECT 1 FROM track_artists WHERE artist_id=$1 LIMIT 1', [id]);
   if (used.rows.length > 0) return { ok: false, error: 'Artist has tracks. Remove them from tracks first.' };
-  const img = await query<{ image_path: string | null }>('SELECT image_path FROM artists WHERE id=$1', [id]);
   await query('DELETE FROM artists WHERE id=$1', [id]);
   await query("DELETE FROM homepage_features WHERE feature_type='artist' AND ref_id=$1", [id]);
-  if (img.rows[0]?.image_path) await deleteObject(img.rows[0].image_path);
+  if (owned.rows[0].image_path) await deleteObject(owned.rows[0].image_path);
   revalidatePath('/admin/artists');
   return { ok: true };
 }
@@ -182,18 +219,23 @@ export async function saveAlbumAction(
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   const title = fields.title.trim();
   if (!title) return { ok: false, error: 'Title is required.' };
   if (id) {
-    await query('UPDATE albums SET title=$2, cover_path=COALESCE($3, cover_path) WHERE id=$1', [id, title, fields.cover_path ?? null]);
+    const res = await query(
+      'UPDATE albums SET title=$2, cover_path=COALESCE($3, cover_path) WHERE id=$1 AND site_id=$4',
+      [id, title, fields.cover_path ?? null, site.id],
+    );
+    if (res.rowCount === 0) return { ok: false, error: 'Album not found.' };
     revalidatePath('/admin/albums');
     return { ok: true, id };
   }
-  const slug = await newSlug('albums', title);
-  const pos = await query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM albums');
+  const slug = await newSlug('albums', title, site.id);
+  const pos = await query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM albums WHERE site_id=$1', [site.id]);
   const res = await query<{ id: string }>(
-    'INSERT INTO albums (title, slug, cover_path, position) VALUES ($1,$2,$3,$4) RETURNING id',
-    [title, slug, fields.cover_path ?? null, pos.rows[0].n],
+    'INSERT INTO albums (title, slug, cover_path, position, site_id) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+    [title, slug, fields.cover_path ?? null, pos.rows[0].n, site.id],
   );
   revalidatePath('/admin/albums');
   return { ok: true, id: res.rows[0].id };
@@ -205,8 +247,10 @@ export async function deleteAlbumAction(id: string): Promise<ActionResult> {
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   // Deleting an album must not delete its tracks: album_tracks cascades, tracks remain.
-  await query('DELETE FROM albums WHERE id=$1', [id]);
+  const res = await query('DELETE FROM albums WHERE id=$1 AND site_id=$2', [id, site.id]);
+  if (res.rowCount === 0) return { ok: false, error: 'Album not found.' };
   await query("DELETE FROM homepage_features WHERE feature_type='album' AND ref_id=$1", [id]);
   revalidatePath('/admin/albums');
   revalidatePath('/');
@@ -219,14 +263,16 @@ export async function setAlbumTracksAction(albumId: string, trackIds: string[]):
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
+  const album = await query<{ slug: string }>('SELECT slug FROM albums WHERE id=$1 AND site_id=$2', [albumId, site.id]);
+  if (!album.rows[0]) return { ok: false, error: 'Album not found.' };
   await withTransaction(async (client) => {
     await client.query('DELETE FROM album_tracks WHERE album_id=$1', [albumId]);
     for (let i = 0; i < trackIds.length; i++) {
       await client.query('INSERT INTO album_tracks (album_id, track_id, position) VALUES ($1,$2,$3)', [albumId, trackIds[i], i]);
     }
   });
-  const slug = await query<{ slug: string }>('SELECT slug FROM albums WHERE id=$1', [albumId]);
-  if (slug.rows[0]) revalidatePath(`/album/${slug.rows[0].slug}`);
+  revalidatePath(`/album/${album.rows[0].slug}`);
   revalidatePath('/admin/albums');
   return { ok: true };
 }
@@ -237,8 +283,9 @@ export async function reorderAlbumsAction(orderedIds: string[]): Promise<ActionR
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   for (let i = 0; i < orderedIds.length; i++) {
-    await query('UPDATE albums SET position=$2 WHERE id=$1', [orderedIds[i], i]);
+    await query('UPDATE albums SET position=$2 WHERE id=$1 AND site_id=$3', [orderedIds[i], i, site.id]);
   }
   revalidatePath('/admin/albums');
   revalidatePath('/');
@@ -256,18 +303,23 @@ export async function savePlaylistAction(
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   const title = fields.title.trim();
   if (!title) return { ok: false, error: 'Title is required.' };
   if (id) {
-    await query('UPDATE playlists SET title=$2, cover_path=COALESCE($3, cover_path) WHERE id=$1', [id, title, fields.cover_path ?? null]);
+    const res = await query(
+      'UPDATE playlists SET title=$2, cover_path=COALESCE($3, cover_path) WHERE id=$1 AND site_id=$4',
+      [id, title, fields.cover_path ?? null, site.id],
+    );
+    if (res.rowCount === 0) return { ok: false, error: 'Playlist not found.' };
     revalidatePath('/admin/playlists');
     return { ok: true, id };
   }
-  const slug = await newSlug('playlists', title);
-  const pos = await query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM playlists');
+  const slug = await newSlug('playlists', title, site.id);
+  const pos = await query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM playlists WHERE site_id=$1', [site.id]);
   const res = await query<{ id: string }>(
-    'INSERT INTO playlists (title, slug, cover_path, position) VALUES ($1,$2,$3,$4) RETURNING id',
-    [title, slug, fields.cover_path ?? null, pos.rows[0].n],
+    'INSERT INTO playlists (title, slug, cover_path, position, site_id) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+    [title, slug, fields.cover_path ?? null, pos.rows[0].n, site.id],
   );
   revalidatePath('/admin/playlists');
   return { ok: true, id: res.rows[0].id };
@@ -279,7 +331,9 @@ export async function deletePlaylistAction(id: string): Promise<ActionResult> {
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
-  await query('DELETE FROM playlists WHERE id=$1', [id]); // tracks remain
+  const site = await getAdminSite();
+  const res = await query('DELETE FROM playlists WHERE id=$1 AND site_id=$2', [id, site.id]); // tracks remain
+  if (res.rowCount === 0) return { ok: false, error: 'Playlist not found.' };
   await query("DELETE FROM homepage_features WHERE feature_type='playlist' AND ref_id=$1", [id]);
   revalidatePath('/admin/playlists');
   revalidatePath('/');
@@ -292,14 +346,16 @@ export async function setPlaylistTracksAction(playlistId: string, trackIds: stri
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
+  const playlist = await query<{ slug: string }>('SELECT slug FROM playlists WHERE id=$1 AND site_id=$2', [playlistId, site.id]);
+  if (!playlist.rows[0]) return { ok: false, error: 'Playlist not found.' };
   await withTransaction(async (client) => {
     await client.query('DELETE FROM playlist_tracks WHERE playlist_id=$1', [playlistId]);
     for (let i = 0; i < trackIds.length; i++) {
       await client.query('INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ($1,$2,$3)', [playlistId, trackIds[i], i]);
     }
   });
-  const slug = await query<{ slug: string }>('SELECT slug FROM playlists WHERE id=$1', [playlistId]);
-  if (slug.rows[0]) revalidatePath(`/playlist/${slug.rows[0].slug}`);
+  revalidatePath(`/playlist/${playlist.rows[0].slug}`);
   revalidatePath('/admin/playlists');
   return { ok: true };
 }
@@ -310,8 +366,9 @@ export async function reorderPlaylistsAction(orderedIds: string[]): Promise<Acti
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   for (let i = 0; i < orderedIds.length; i++) {
-    await query('UPDATE playlists SET position=$2 WHERE id=$1', [orderedIds[i], i]);
+    await query('UPDATE playlists SET position=$2 WHERE id=$1 AND site_id=$3', [orderedIds[i], i, site.id]);
   }
   revalidatePath('/admin/playlists');
   revalidatePath('/');
@@ -321,6 +378,8 @@ export async function reorderPlaylistsAction(orderedIds: string[]): Promise<Acti
 // ---------- Homepage features ----------
 // Featured rows are a separate list from albums/playlists. Toggling a feature only
 // writes homepage_features — it never deletes tracks or album_tracks rows.
+
+const FEATURE_REF_TABLE = { track: 'tracks', artist: 'artists', album: 'albums', playlist: 'playlists' } as const;
 
 export async function toggleHomepageFeatureAction(
   featureType: 'track' | 'artist' | 'album' | 'playlist',
@@ -332,15 +391,19 @@ export async function toggleHomepageFeatureAction(
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  if (!(featureType in FEATURE_REF_TABLE)) return { ok: false, error: 'Invalid feature type.' };
+  const site = await getAdminSite();
   if (on) {
-    const pos = await query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM homepage_features');
+    const owned = await query(`SELECT 1 FROM ${FEATURE_REF_TABLE[featureType]} WHERE id=$1 AND site_id=$2`, [refId, site.id]);
+    if (!owned.rows[0]) return { ok: false, error: 'Item not found.' };
+    const pos = await query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM homepage_features WHERE site_id=$1', [site.id]);
     await query(
-      'INSERT INTO homepage_features (feature_type, ref_id, position) VALUES ($1,$2,$3) ON CONFLICT (feature_type, ref_id) DO NOTHING',
-      [featureType, refId, pos.rows[0].n],
+      'INSERT INTO homepage_features (feature_type, ref_id, position, site_id) VALUES ($1,$2,$3,$4) ON CONFLICT (site_id, feature_type, ref_id) DO NOTHING',
+      [featureType, refId, pos.rows[0].n, site.id],
     );
   } else {
     // Unfeature only — track remains in the library and in every album it belongs to.
-    await query('DELETE FROM homepage_features WHERE feature_type=$1 AND ref_id=$2', [featureType, refId]);
+    await query('DELETE FROM homepage_features WHERE feature_type=$1 AND ref_id=$2 AND site_id=$3', [featureType, refId, site.id]);
   }
   revalidatePath('/');
   revalidatePath('/admin/featured');
@@ -361,20 +424,21 @@ export async function setFeaturedTracksAction(trackIds: string[]): Promise<Actio
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   const unique = [...new Set(trackIds.filter(Boolean))];
   if (unique.length > 0) {
-    const existing = await query<{ id: string }>('SELECT id FROM tracks WHERE id = ANY($1::uuid[])', [unique]);
+    const existing = await query<{ id: string }>('SELECT id FROM tracks WHERE id = ANY($1::uuid[]) AND site_id = $2', [unique, site.id]);
     const found = new Set(existing.rows.map((r) => r.id));
     if (found.size !== unique.length) {
       return { ok: false, error: 'One or more tracks were not found.' };
     }
   }
   await withTransaction(async (client) => {
-    await client.query("DELETE FROM homepage_features WHERE feature_type = 'track'");
+    await client.query("DELETE FROM homepage_features WHERE feature_type = 'track' AND site_id = $1", [site.id]);
     for (let i = 0; i < unique.length; i++) {
       await client.query(
-        'INSERT INTO homepage_features (feature_type, ref_id, position) VALUES ($1,$2,$3)',
-        ['track', unique[i], i],
+        'INSERT INTO homepage_features (feature_type, ref_id, position, site_id) VALUES ($1,$2,$3,$4)',
+        ['track', unique[i], i, site.id],
       );
     }
   });
@@ -465,9 +529,16 @@ export async function resolveReportAction(reportId: string, action: 'restore' | 
   } catch {
     return { ok: false, error: 'Admin only.' };
   }
+  const site = await getAdminSite();
   const res = await query<{ comment_id: string }>(
-    'UPDATE comment_reports SET resolved_at=NOW(), resolved_by=$2, action=$3 WHERE id=$1 AND resolved_at IS NULL RETURNING comment_id',
-    [reportId, admin.id, action],
+    `UPDATE comment_reports SET resolved_at=NOW(), resolved_by=$2, action=$3
+     WHERE id=$1 AND resolved_at IS NULL
+       AND EXISTS (
+         SELECT 1 FROM comments c JOIN tracks t ON t.id = c.track_id
+         WHERE c.id = comment_reports.comment_id AND t.site_id = $4
+       )
+     RETURNING comment_id`,
+    [reportId, admin.id, action, site.id],
   );
   const report = res.rows[0];
   if (!report) return { ok: false, error: 'Report not found or already resolved.' };

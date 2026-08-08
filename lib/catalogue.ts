@@ -1,4 +1,6 @@
-// Catalogue query helpers (server-side).
+// Catalogue query helpers (server-side). Every public getter is scoped to a site_id —
+// this is the multi-site isolation guarantee (a wrong-site id/slug returns null/empty, never
+// another site's row).
 import { query } from './db';
 import { getPublicImageUrl } from './storage';
 import type {
@@ -28,56 +30,60 @@ function mapTrack(row: Record<string, unknown>): TrackWithArtists {
   return { ...t, artists: (row.artists as Artist[]) || [] };
 }
 
-export async function getLatestTracks(limit = 12): Promise<TrackWithArtists[]> {
-  const res = await query(`${TRACK_SELECT} GROUP BY t.id ORDER BY t.created_at DESC LIMIT $1`, [limit]);
+export async function getLatestTracks(siteId: string, limit = 12): Promise<TrackWithArtists[]> {
+  const res = await query(
+    `${TRACK_SELECT} WHERE t.site_id = $1 GROUP BY t.id ORDER BY t.created_at DESC LIMIT $2`,
+    [siteId, limit],
+  );
   return res.rows.map(mapTrack);
 }
 
-export async function getTrackById(id: string): Promise<TrackWithArtists | null> {
-  const res = await query(`${TRACK_SELECT} WHERE t.id = $1 GROUP BY t.id`, [id]);
+/** Returns null when the track belongs to another site — this is the isolation guarantee. */
+export async function getTrackById(siteId: string, id: string): Promise<TrackWithArtists | null> {
+  const res = await query(`${TRACK_SELECT} WHERE t.id = $1 AND t.site_id = $2 GROUP BY t.id`, [id, siteId]);
   return res.rows[0] ? mapTrack(res.rows[0]) : null;
 }
 
-export async function searchCatalogue(q: string): Promise<{ tracks: TrackWithArtists[]; artists: Artist[] }> {
+export async function searchCatalogue(siteId: string, q: string): Promise<{ tracks: TrackWithArtists[]; artists: Artist[] }> {
   const like = `%${q}%`;
   const tracks = await query(
-    `${TRACK_SELECT} WHERE t.title ILIKE $1 GROUP BY t.id ORDER BY t.play_count DESC, t.created_at DESC LIMIT 30`,
-    [like],
+    `${TRACK_SELECT} WHERE t.site_id = $1 AND t.title ILIKE $2 GROUP BY t.id ORDER BY t.play_count DESC, t.created_at DESC LIMIT 30`,
+    [siteId, like],
   );
   const artists = await query<Artist>(
-    'SELECT * FROM artists WHERE name ILIKE $1 ORDER BY name LIMIT 20',
-    [like],
+    'SELECT * FROM artists WHERE site_id = $1 AND name ILIKE $2 ORDER BY name LIMIT 20',
+    [siteId, like],
   );
   return { tracks: tracks.rows.map(mapTrack), artists: artists.rows };
 }
 
-export async function getArtistBySlug(slug: string): Promise<Artist | null> {
-  const res = await query<Artist>('SELECT * FROM artists WHERE slug = $1', [slug]);
+export async function getArtistBySlug(siteId: string, slug: string): Promise<Artist | null> {
+  const res = await query<Artist>('SELECT * FROM artists WHERE slug = $1 AND site_id = $2', [slug, siteId]);
   return res.rows[0] || null;
 }
 
-export async function getTracksByArtist(artistId: string): Promise<TrackWithArtists[]> {
+export async function getTracksByArtist(siteId: string, artistId: string): Promise<TrackWithArtists[]> {
   const res = await query(
-    `${TRACK_SELECT} WHERE EXISTS (SELECT 1 FROM track_artists x WHERE x.track_id = t.id AND x.artist_id = $1)
+    `${TRACK_SELECT} WHERE t.site_id = $1 AND EXISTS (SELECT 1 FROM track_artists x WHERE x.track_id = t.id AND x.artist_id = $2)
      GROUP BY t.id ORDER BY t.created_at DESC`,
-    [artistId],
+    [siteId, artistId],
   );
   return res.rows.map(mapTrack);
 }
 
-export async function getAlbumsByArtist(artistId: string): Promise<Album[]> {
+export async function getAlbumsByArtist(siteId: string, artistId: string): Promise<Album[]> {
   const res = await query<Album>(
     `SELECT DISTINCT al.* FROM albums al
      JOIN album_tracks at ON at.album_id = al.id
      JOIN track_artists ta ON ta.track_id = at.track_id
-     WHERE ta.artist_id = $1 ORDER BY al.position, al.title`,
-    [artistId],
+     WHERE ta.artist_id = $1 AND al.site_id = $2 ORDER BY al.position, al.title`,
+    [artistId, siteId],
   );
   return res.rows;
 }
 
-export async function getAlbumBySlug(slug: string): Promise<AlbumWithTracks | null> {
-  const res = await query<Album>('SELECT * FROM albums WHERE slug = $1', [slug]);
+export async function getAlbumBySlug(siteId: string, slug: string): Promise<AlbumWithTracks | null> {
+  const res = await query<Album>('SELECT * FROM albums WHERE slug = $1 AND site_id = $2', [slug, siteId]);
   const album = res.rows[0];
   if (!album) return null;
   const tracks = await query(
@@ -87,8 +93,8 @@ export async function getAlbumBySlug(slug: string): Promise<AlbumWithTracks | nu
   return { ...album, tracks: tracks.rows.map(mapTrack) };
 }
 
-export async function getAllAlbums(): Promise<Album[]> {
-  const res = await query<Album>('SELECT * FROM albums ORDER BY position, title');
+export async function getAllAlbums(siteId: string): Promise<Album[]> {
+  const res = await query<Album>('SELECT * FROM albums WHERE site_id = $1 ORDER BY position, title', [siteId]);
   return res.rows;
 }
 
@@ -121,8 +127,8 @@ export interface BrowseAlbum {
  * All albums with track counts, artist names and playable queues, in two queries
  * (no per-album round trip) so "Play album" can start without a second fetch.
  */
-export async function getAlbumsForBrowse(): Promise<BrowseAlbum[]> {
-  const albums = await getAllAlbums();
+export async function getAlbumsForBrowse(siteId: string): Promise<BrowseAlbum[]> {
+  const albums = await getAllAlbums(siteId);
   if (albums.length === 0) return [];
 
   const res = await query(
@@ -132,11 +138,14 @@ export async function getAlbumsForBrowse(): Promise<BrowseAlbum[]> {
        '[]'
      ) AS artists
      FROM album_tracks at
+     JOIN albums al ON al.id = at.album_id
      JOIN tracks t ON t.id = at.track_id
      LEFT JOIN track_artists ta ON ta.track_id = t.id
      LEFT JOIN artists a ON a.id = ta.artist_id
+     WHERE al.site_id = $1
      GROUP BY at.album_id, at.position, t.id
      ORDER BY at.album_id, at.position`,
+    [siteId],
   );
 
   const byAlbum = new Map<string, TrackWithArtists[]>();
@@ -162,8 +171,8 @@ export async function getAlbumsForBrowse(): Promise<BrowseAlbum[]> {
   });
 }
 
-export async function getPlaylistBySlug(slug: string): Promise<PlaylistWithTracks | null> {
-  const res = await query<Playlist>('SELECT * FROM playlists WHERE slug = $1', [slug]);
+export async function getPlaylistBySlug(siteId: string, slug: string): Promise<PlaylistWithTracks | null> {
+  const res = await query<Playlist>('SELECT * FROM playlists WHERE slug = $1 AND site_id = $2', [slug, siteId]);
   const playlist = res.rows[0];
   if (!playlist) return null;
   const tracks = await query(
@@ -173,8 +182,8 @@ export async function getPlaylistBySlug(slug: string): Promise<PlaylistWithTrack
   return { ...playlist, tracks: tracks.rows.map(mapTrack) };
 }
 
-export async function getAllPlaylists(): Promise<Playlist[]> {
-  const res = await query<Playlist>('SELECT * FROM playlists ORDER BY position, title');
+export async function getAllPlaylists(siteId: string): Promise<Playlist[]> {
+  const res = await query<Playlist>('SELECT * FROM playlists WHERE site_id = $1 ORDER BY position, title', [siteId]);
   return res.rows;
 }
 
@@ -185,21 +194,21 @@ export interface HomepageData {
   playlists: Playlist[];
 }
 
-export async function getHomepageFeatures(): Promise<HomepageData> {
-  const res = await query<HomepageFeature>('SELECT * FROM homepage_features ORDER BY position');
+export async function getHomepageFeatures(siteId: string): Promise<HomepageData> {
+  const res = await query<HomepageFeature>('SELECT * FROM homepage_features WHERE site_id = $1 ORDER BY position', [siteId]);
   const data: HomepageData = { tracks: [], artists: [], albums: [], playlists: [] };
   for (const f of res.rows) {
     if (f.feature_type === 'track') {
-      const t = await getTrackById(f.ref_id);
+      const t = await getTrackById(siteId, f.ref_id);
       if (t) data.tracks.push(t);
     } else if (f.feature_type === 'artist') {
-      const r = await query<Artist>('SELECT * FROM artists WHERE id = $1', [f.ref_id]);
+      const r = await query<Artist>('SELECT * FROM artists WHERE id = $1 AND site_id = $2', [f.ref_id, siteId]);
       if (r.rows[0]) data.artists.push(r.rows[0]);
     } else if (f.feature_type === 'album') {
-      const r = await query<Album>('SELECT * FROM albums WHERE id = $1', [f.ref_id]);
+      const r = await query<Album>('SELECT * FROM albums WHERE id = $1 AND site_id = $2', [f.ref_id, siteId]);
       if (r.rows[0]) data.albums.push(r.rows[0]);
     } else if (f.feature_type === 'playlist') {
-      const r = await query<Playlist>('SELECT * FROM playlists WHERE id = $1', [f.ref_id]);
+      const r = await query<Playlist>('SELECT * FROM playlists WHERE id = $1 AND site_id = $2', [f.ref_id, siteId]);
       if (r.rows[0]) data.playlists.push(r.rows[0]);
     }
   }
@@ -211,6 +220,7 @@ export interface CommentWithUser extends Comment {
   has_open_report: boolean;
 }
 
+/** Track-scoped already (comments have no site column); callers must only pass in-site tracks. */
 export async function getCommentsForTrack(trackId: string, includeReported: boolean): Promise<CommentWithUser[]> {
   const res = await query<CommentWithUser>(
     `SELECT c.*, p.email AS user_email,
@@ -229,10 +239,10 @@ export async function getFavouriteTrackIds(userId: string): Promise<string[]> {
   return res.rows.map((r) => r.track_id);
 }
 
-export async function getFavouriteTracks(userId: string): Promise<TrackWithArtists[]> {
+export async function getFavouriteTracks(siteId: string, userId: string): Promise<TrackWithArtists[]> {
   const res = await query(
-    `${TRACK_SELECT} JOIN favourites f ON f.track_id = t.id WHERE f.user_id = $1 GROUP BY t.id, f.created_at ORDER BY f.created_at DESC`,
-    [userId],
+    `${TRACK_SELECT} JOIN favourites f ON f.track_id = t.id WHERE f.user_id = $1 AND t.site_id = $2 GROUP BY t.id, f.created_at ORDER BY f.created_at DESC`,
+    [userId, siteId],
   );
   return res.rows.map(mapTrack);
 }

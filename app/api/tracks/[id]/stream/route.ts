@@ -3,13 +3,15 @@ import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { query } from '@/lib/db';
 import { absolutePath } from '@/lib/storage';
+import { getActiveSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
-/** Range-friendly MP3 streaming. Guests allowed (public catalogue per SPEC). */
+/** Range-friendly MP3 streaming. Guests allowed (public catalogue per SPEC). 404s for tracks belonging to another site. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const res = await query<{ audio_path: string }>('SELECT audio_path FROM tracks WHERE id = $1', [id]);
+  const site = await getActiveSite();
+  const res = await query<{ audio_path: string }>('SELECT audio_path FROM tracks WHERE id = $1 AND site_id = $2', [id, site.id]);
   const track = res.rows[0];
   if (!track) return new NextResponse('Not found', { status: 404 });
   const full = absolutePath(track.audio_path);

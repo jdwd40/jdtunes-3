@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getPlaylistBySlug, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
+import { getActiveSite } from '@/lib/site';
 import { EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
@@ -11,13 +12,15 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const playlist = await getPlaylistBySlug(slug);
+  const site = await getActiveSite();
+  const playlist = await getPlaylistBySlug(site.id, slug);
   return playlist ? { title: playlist.title } : { title: 'Playlist not found' };
 }
 
 export default async function PlaylistPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const playlist = await getPlaylistBySlug(slug);
+  const site = await getActiveSite();
+  const playlist = await getPlaylistBySlug(site.id, slug);
   if (!playlist) notFound();
   const queue = playlist.tracks.map(toQueueTrack);
   const totalSeconds = playlist.tracks.reduce((s, t) => s + (t.duration_seconds || 0), 0);

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { query } from '@/lib/db';
+import { getAdminSite } from '@/lib/site';
 import { getStorageUsageBytes, STORAGE_BUDGET_BYTES, STORAGE_CRIT_BYTES, STORAGE_WARN_BYTES } from '@/lib/storage';
 import { formatBytes } from '@/lib/format';
 
@@ -7,19 +8,27 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin dashboard' };
 
 export default async function AdminDashboard() {
+  const site = await getAdminSite();
   const [tracks, artists, albums, playlists, users, plays, favs, downloads, openReports, recent, usage] = await Promise.all([
-    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM tracks'),
-    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM artists'),
-    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM albums'),
-    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM playlists'),
+    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM tracks WHERE site_id = $1', [site.id]),
+    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM artists WHERE site_id = $1', [site.id]),
+    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM albums WHERE site_id = $1', [site.id]),
+    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM playlists WHERE site_id = $1', [site.id]),
     query<{ n: string }>('SELECT COUNT(*)::text AS n FROM profiles'),
-    query<{ n: string }>('SELECT COALESCE(SUM(play_count),0)::text AS n FROM tracks'),
-    query<{ n: string }>('SELECT COALESCE(SUM(favourite_count),0)::text AS n FROM tracks'),
-    query<{ n: string }>('SELECT COALESCE(SUM(download_count),0)::text AS n FROM tracks'),
-    query<{ n: string }>('SELECT COUNT(*)::text AS n FROM comment_reports WHERE resolved_at IS NULL'),
+    query<{ n: string }>('SELECT COALESCE(SUM(play_count),0)::text AS n FROM tracks WHERE site_id = $1', [site.id]),
+    query<{ n: string }>('SELECT COALESCE(SUM(favourite_count),0)::text AS n FROM tracks WHERE site_id = $1', [site.id]),
+    query<{ n: string }>('SELECT COALESCE(SUM(download_count),0)::text AS n FROM tracks WHERE site_id = $1', [site.id]),
+    query<{ n: string }>(
+      `SELECT COUNT(*)::text AS n FROM comment_reports r
+       JOIN comments c ON c.id = r.comment_id JOIN tracks t ON t.id = c.track_id
+       WHERE r.resolved_at IS NULL AND t.site_id = $1`,
+      [site.id],
+    ),
     query<{ event_type: string; occurred_at: string; title: string }>(
       `SELECT e.event_type, e.occurred_at, t.title FROM engagement_events e JOIN tracks t ON t.id = e.track_id
+       WHERE t.site_id = $1
        ORDER BY e.occurred_at DESC LIMIT 15`,
+      [site.id],
     ),
     getStorageUsageBytes(),
   ]);

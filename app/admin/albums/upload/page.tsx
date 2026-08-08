@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import { query } from '@/lib/db';
+import { getAdminSite } from '@/lib/site';
 import { AlbumUploadForm } from '@/components/admin/AlbumUploadForm';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · Upload album' };
 
 export default async function AdminAlbumUploadPage() {
-  const artists = await query<{ id: string; name: string }>('SELECT id, name FROM artists ORDER BY name');
+  const site = await getAdminSite();
+  const artists = await query<{ id: string; name: string }>('SELECT id, name FROM artists WHERE site_id = $1 ORDER BY name', [site.id]);
 
   return (
     <div className="space-y-4">

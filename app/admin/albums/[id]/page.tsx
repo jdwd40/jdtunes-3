@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { query } from '@/lib/db';
+import { getAdminSite } from '@/lib/site';
 import { CollectionArranger, type ArrangeTrack } from '@/components/admin/CollectionArranger';
 
 export const dynamic = 'force-dynamic';
@@ -10,12 +11,14 @@ const TRACK_LIST_SQL = `
   FROM tracks t
   LEFT JOIN track_artists ta ON ta.track_id = t.id
   LEFT JOIN artists a ON a.id = ta.artist_id
+  WHERE t.site_id = $1
   GROUP BY t.id ORDER BY t.created_at DESC
 `;
 
 export default async function AdminAlbumArrangePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const album = await query<{ id: string; title: string }>('SELECT id, title FROM albums WHERE id=$1', [id]);
+  const site = await getAdminSite();
+  const album = await query<{ id: string; title: string }>('SELECT id, title FROM albums WHERE id=$1 AND site_id=$2', [id, site.id]);
   if (!album.rows[0]) notFound();
 
   const [members, library] = await Promise.all([
@@ -29,7 +32,7 @@ export default async function AdminAlbumArrangePage({ params }: { params: Promis
        GROUP BY t.id, at2.position ORDER BY at2.position`,
       [id],
     ),
-    query<ArrangeTrack>(TRACK_LIST_SQL),
+    query<ArrangeTrack>(TRACK_LIST_SQL, [site.id]),
   ]);
 
   return (

@@ -1,12 +1,14 @@
 import { query } from '@/lib/db';
 import Link from 'next/link';
 import { getPublicImageUrl } from '@/lib/storage';
+import { getAdminSite } from '@/lib/site';
 import { CollectionManager, type AdminCollectionRow } from '@/components/admin/CollectionManager';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · Albums' };
 
 export default async function AdminAlbumsPage() {
+  const site = await getAdminSite();
   const res = await query<{
     id: string;
     title: string;
@@ -18,7 +20,8 @@ export default async function AdminAlbumsPage() {
     `SELECT a.id, a.title, a.slug, a.cover_path,
        (SELECT COUNT(*)::text FROM album_tracks at WHERE at.album_id = a.id) AS track_count,
        EXISTS (SELECT 1 FROM homepage_features hf WHERE hf.feature_type='album' AND hf.ref_id=a.id) AS featured
-     FROM albums a ORDER BY a.position, a.title`,
+     FROM albums a WHERE a.site_id = $1 ORDER BY a.position, a.title`,
+    [site.id],
   );
   const items: AdminCollectionRow[] = res.rows.map((r) => ({
     id: r.id,

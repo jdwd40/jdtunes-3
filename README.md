@@ -48,3 +48,44 @@ The planned automated workflow is:
 ## MVP Scope Note
 
 Only the administrator creates albums and playlists in the MVP. User-created playlists, public profiles, collaborative playlists, and additional uploader roles are intentionally deferred.
+
+## Multi-Site Architecture
+
+One deployment of this application serves multiple independent music sites. The active site is
+resolved **server-side** from the request `Host` header on every page and API request — data
+isolation does not depend on frontend JavaScript.
+
+```text
+freqdom.com  ─┐
+k-luv.com   ──┼──► one Next.js app (127.0.0.1:4201) ──► one Postgres database
+delayvector.com─┘            (nginx vhosts terminate TLS per domain)
+```
+
+- **`sites` table** (`supabase/migrations/002_multisite.sql`): `slug`, `domain`, `name`,
+  `description`, `theme_config` (JSONB branding), `is_active`.
+- **Content partitioning:** `albums`, `tracks`, `artists`, `playlists` and `homepage_features`
+  carry `site_id`. Comments/favourites/engagement inherit isolation through their track FK.
+  Slugs are unique per site, not globally. DB triggers reject cross-site links
+  (`album_tracks`, `playlist_tracks`, `track_artists` must stay within one site).
+- **Resolution:** `lib/site.ts` → `getActiveSite()` maps host → site (lowercase, strip port,
+  strip `www.`). Unknown hosts fall back to `DEFAULT_SITE` (env slug, default `freqdom`);
+  if that site is missing the request fails loudly rather than serving another site's data.
+- **Isolation:** every public catalogue query filters by `site_id`; `getTrackById` and the
+  stream/play/download APIs return 404 for tracks owned by another site.
+- **Admin:** one admin workspace with a site selector (`freqdom_admin_site` cookie). All admin
+  lists/mutations are scoped to the selected site; new uploads are stored under
+  `<bucket>/<siteSlug>/<file>` (existing pre-multisite object paths are unchanged).
+- **Branding:** `theme_config` may override `--accent*`, `--bg*` CSS variables, homepage hero
+  text (`hero_kicker`/`hero_title`/`hero_subtitle`), `logo_path` and `favicon_path`. Freqdom
+  ships with empty colour config and keeps the original near-black + mint theme.
+
+### Adding another site (no redeploy of app code needed for data/branding)
+
+1. `INSERT INTO sites (slug, domain, name, description, theme_config) VALUES (...)` —
+   or ask the existing seed pattern in `002_multisite.sql`.
+2. Point the domain's DNS A record (and `www`) at the application VPS.
+3. Add an nginx vhost proxying that hostname to `127.0.0.1:4201` and issue a TLS certificate
+   (copy the shape of the `freqdom.com` vhost).
+4. Select the new site in admin and upload albums.
+
+The app caches the site list for ~60s, so new sites go live within a minute of the insert.

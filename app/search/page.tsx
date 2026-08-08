@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { searchCatalogue, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
+import { getActiveSite } from '@/lib/site';
 import { EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 
@@ -11,7 +12,8 @@ export const metadata = { title: 'Search' };
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
   const queryText = (q || '').trim();
-  const results = queryText ? await searchCatalogue(queryText) : null;
+  const site = await getActiveSite();
+  const results = queryText ? await searchCatalogue(site.id, queryText) : null;
 
   return (
     <div className="space-y-6">

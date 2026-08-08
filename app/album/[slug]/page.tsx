@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { Disc3 } from 'lucide-react';
 import { getAlbumBySlug, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
+import { getActiveSite } from '@/lib/site';
 import { EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
@@ -13,7 +14,8 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const album = await getAlbumBySlug(slug);
+  const site = await getActiveSite();
+  const album = await getAlbumBySlug(site.id, slug);
   if (!album) return { title: 'Album not found' };
   const artists = uniqueArtists(album.tracks)
     .map((a) => a.name)
@@ -36,7 +38,8 @@ function uniqueArtists(tracks: { artists: { name: string; slug: string }[] }[]) 
 
 export default async function AlbumPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const album = await getAlbumBySlug(slug);
+  const site = await getActiveSite();
+  const album = await getAlbumBySlug(site.id, slug);
   if (!album) notFound();
   const queue = album.tracks.map(toQueueTrack);
   const artists = uniqueArtists(album.tracks);

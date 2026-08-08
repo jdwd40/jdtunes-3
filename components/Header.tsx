@@ -1,16 +1,19 @@
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth';
+import { getActiveSite } from '@/lib/site';
+import { getPublicImageUrl } from '@/lib/storage';
 import { LogoutButton } from './LogoutButton';
 
 export async function Header() {
-  const user = await getCurrentUser();
+  const [user, site] = await Promise.all([getCurrentUser(), getActiveSite()]);
+  const logoUrl = getPublicImageUrl(site.theme_config.logo_path || null) || '/brand/logo-32.png';
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
         <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight text-[var(--accent-light)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-32.png" alt="" width={26} height={26} className="rounded-md" />
-          <span className="whitespace-nowrap">Freqdom Player</span>
+          <img src={logoUrl} alt="" width={26} height={26} className="rounded-md" />
+          <span className="whitespace-nowrap">{site.name} Player</span>
         </Link>
         <nav className="flex flex-1 items-center gap-4 text-sm">
           <Link href="/" className="text-[var(--text-muted)] hover:text-[var(--text)]">

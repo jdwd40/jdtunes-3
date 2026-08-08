@@ -6,20 +6,21 @@ import { query, withTransaction } from '@/lib/db';
 import { saveFile, safeObjectPath } from '@/lib/storage';
 import { extractMp3Metadata } from '@/lib/metadata';
 import { slugify, uniqueSlug } from '@/lib/slug';
+import { getAdminSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
 const MAX_BYTES = 50 * 1024 * 1024; // 50MB
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
-async function findOrCreateArtist(name: string): Promise<string> {
+async function findOrCreateArtist(name: string, siteId: string): Promise<string> {
   const trimmed = name.trim();
-  const res = await query<{ id: string }>('SELECT id FROM artists WHERE lower(name) = lower($1)', [trimmed]);
+  const res = await query<{ id: string }>('SELECT id FROM artists WHERE lower(name) = lower($1) AND site_id = $2', [trimmed, siteId]);
   if (res.rows[0]) return res.rows[0].id;
   const base = slugify(trimmed);
-  const slugs = await query<{ slug: string }>('SELECT slug FROM artists');
+  const slugs = await query<{ slug: string }>('SELECT slug FROM artists WHERE site_id = $1', [siteId]);
   const slug = uniqueSlug(base, slugs.rows.map((r) => r.slug));
-  const ins = await query<{ id: string }>('INSERT INTO artists (name, slug) VALUES ($1,$2) RETURNING id', [trimmed, slug]);
+  const ins = await query<{ id: string }>('INSERT INTO artists (name, slug, site_id) VALUES ($1,$2,$3) RETURNING id', [trimmed, slug, siteId]);
   return ins.rows[0].id;
 }
 
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
   if (!user || user.role !== 'admin') {
     return NextResponse.json({ ok: false, error: 'Admin only.' }, { status: 403 });
   }
+  const site = await getAdminSite();
 
   const form = await request.formData();
   const file = form.get('file');
@@ -88,10 +90,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: 'Cover must be a JPEG, PNG, or WebP image.' }, { status: 400 });
     }
     const ext = cover.type === 'image/png' ? '.png' : cover.type === 'image/webp' ? '.webp' : '.jpg';
-    imagePath = await saveFile('jdtunes-images', `${trackId}${ext}`, Buffer.from(await cover.arrayBuffer()));
+    imagePath = await saveFile('jdtunes-images', site.slug, `${trackId}${ext}`, Buffer.from(await cover.arrayBuffer()));
   } else if (picture) {
     const ext = picture.format.includes('png') ? '.png' : '.jpg';
-    imagePath = await saveFile('jdtunes-images', `${trackId}${ext}`, Buffer.from(picture.data));
+    imagePath = await saveFile('jdtunes-images', site.slug, `${trackId}${ext}`, Buffer.from(picture.data));
   } else if (coverPathField) {
     const safe = safeObjectPath(coverPathField);
     if (safe && safe.startsWith('jdtunes-images/')) {
@@ -99,7 +101,7 @@ export async function POST(request: Request) {
       reusedExistingImage = true;
     }
   } else if (albumId) {
-    const albumCover = await query<{ cover_path: string | null }>('SELECT cover_path FROM albums WHERE id=$1', [albumId]);
+    const albumCover = await query<{ cover_path: string | null }>('SELECT cover_path FROM albums WHERE id=$1 AND site_id=$2', [albumId, site.id]);
     if (albumCover.rows[0]?.cover_path) {
       imagePath = albumCover.rows[0].cover_path;
       reusedExistingImage = true;
@@ -116,13 +118,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const audioPath = await saveFile('jdtunes-audio', `${trackId}.mp3`, buffer);
+  if (albumId) {
+    const albumOwned = await query('SELECT 1 FROM albums WHERE id=$1 AND site_id=$2', [albumId, site.id]);
+    if (!albumOwned.rows[0]) return NextResponse.json({ ok: false, error: 'Album not found.' }, { status: 400 });
+  }
+
+  const audioPath = await saveFile('jdtunes-audio', site.slug, `${trackId}.mp3`, buffer);
 
   try {
     await withTransaction(async (client) => {
       await client.query(
-        `INSERT INTO tracks (id, title, audio_path, image_path, genre, description, lyrics, youtube_id, duration_seconds, file_size_bytes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        `INSERT INTO tracks (id, title, audio_path, image_path, genre, description, lyrics, youtube_id, duration_seconds, file_size_bytes, site_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [
           trackId,
           title,
@@ -134,10 +141,11 @@ export async function POST(request: Request) {
           yt,
           meta.duration_seconds || 0,
           buffer.length,
+          site.id,
         ],
       );
       for (let i = 0; i < artistNames.length; i++) {
-        const artistId = await findOrCreateArtist(artistNames[i]);
+        const artistId = await findOrCreateArtist(artistNames[i], site.id);
         await client.query('INSERT INTO track_artists (track_id, artist_id, position) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [trackId, artistId, i]);
       }
       if (albumId) {

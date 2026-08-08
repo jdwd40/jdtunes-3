@@ -1,11 +1,13 @@
 import { query } from '@/lib/db';
 import { getPublicImageUrl } from '@/lib/storage';
+import { getAdminSite } from '@/lib/site';
 import { ArtistManager, type AdminArtistRow } from '@/components/admin/ArtistManager';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · Artists' };
 
 export default async function AdminArtistsPage() {
+  const site = await getAdminSite();
   const res = await query<{
     id: string;
     name: string;
@@ -18,7 +20,8 @@ export default async function AdminArtistsPage() {
     `SELECT a.*,
        (SELECT COUNT(*)::text FROM track_artists ta WHERE ta.artist_id = a.id) AS track_count,
        EXISTS (SELECT 1 FROM homepage_features hf WHERE hf.feature_type='artist' AND hf.ref_id=a.id) AS featured
-     FROM artists a ORDER BY a.name`,
+     FROM artists a WHERE a.site_id = $1 ORDER BY a.name`,
+    [site.id],
   );
   const artists: AdminArtistRow[] = res.rows.map((r) => ({
     id: r.id,

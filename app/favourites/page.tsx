@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { getFavouriteTracks, toQueueTrack } from '@/lib/catalogue';
+import { getActiveSite } from '@/lib/site';
 import { EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
@@ -11,7 +12,8 @@ export const metadata = { title: 'Favourites' };
 export default async function FavouritesPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
-  const tracks = await getFavouriteTracks(user.id);
+  const site = await getActiveSite();
+  const tracks = await getFavouriteTracks(site.id, user.id);
   const queue = tracks.map(toQueueTrack);
 
   return (

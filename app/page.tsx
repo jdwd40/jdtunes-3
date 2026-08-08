@@ -1,18 +1,31 @@
 import Link from 'next/link';
 import { getAlbumsForBrowse, getHomepageFeatures, getLatestTracks, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
+import { getActiveSite } from '@/lib/site';
 import { TrackCard, EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { AlbumCard } from '@/components/AlbumCard';
 
 export const dynamic = 'force-dynamic';
 
+const DEFAULT_HERO = {
+  kicker: 'Freqdom Player',
+  title: 'Original music, on your own frequency.',
+  subtitle: 'Albums, tracks and curated playlists — streamed straight from the Freqdom library.',
+};
+
 export default async function HomePage() {
+  const site = await getActiveSite();
   const [features, albums, latest] = await Promise.all([
-    getHomepageFeatures(),
-    getAlbumsForBrowse(),
-    getLatestTracks(8),
+    getHomepageFeatures(site.id),
+    getAlbumsForBrowse(site.id),
+    getLatestTracks(site.id, 8),
   ]);
+  const hero = {
+    kicker: site.theme_config.hero_kicker || DEFAULT_HERO.kicker,
+    title: site.theme_config.hero_title || DEFAULT_HERO.title,
+    subtitle: site.theme_config.hero_subtitle || DEFAULT_HERO.subtitle,
+  };
 
   const featuredTracks = features.tracks.map(toQueueTrack);
   const latestTracks = latest.map(toQueueTrack);
@@ -26,11 +39,9 @@ export default async function HomePage() {
   return (
     <div className="space-y-12">
       <section className="rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--bg-elev)] to-[var(--bg)] px-5 py-8 sm:px-8 sm:py-10">
-        <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-[var(--accent)]">Freqdom Player</p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Original music, on your own frequency.</h1>
-        <p className="mt-2 max-w-xl text-sm text-[var(--text-muted)]">
-          Albums, tracks and curated playlists — streamed straight from the Freqdom library.
-        </p>
+        <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-[var(--accent)]">{hero.kicker}</p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{hero.title}</h1>
+        <p className="mt-2 max-w-xl text-sm text-[var(--text-muted)]">{hero.subtitle}</p>
       </section>
 
       {featuredTracks.length > 0 && (

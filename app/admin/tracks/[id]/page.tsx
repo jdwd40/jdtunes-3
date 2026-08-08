@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getTrackById } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
+import { getAdminSite } from '@/lib/site';
 import { TrackEditForm } from '@/components/admin/TrackEditForm';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +9,8 @@ export const metadata = { title: 'Admin · Edit track' };
 
 export default async function AdminTrackEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const track = await getTrackById(id);
+  const site = await getAdminSite();
+  const track = await getTrackById(site.id, id);
   if (!track) notFound();
 
   return (

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getArtistBySlug, getTracksByArtist, getAlbumsByArtist, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
+import { getActiveSite } from '@/lib/site';
 import { EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
@@ -11,15 +12,17 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const artist = await getArtistBySlug(slug);
+  const site = await getActiveSite();
+  const artist = await getArtistBySlug(site.id, slug);
   return artist ? { title: artist.name, description: artist.bio || `Tracks by ${artist.name}` } : { title: 'Artist not found' };
 }
 
 export default async function ArtistPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const artist = await getArtistBySlug(slug);
+  const site = await getActiveSite();
+  const artist = await getArtistBySlug(site.id, slug);
   if (!artist) notFound();
-  const [tracks, albums] = await Promise.all([getTracksByArtist(artist.id), getAlbumsByArtist(artist.id)]);
+  const [tracks, albums] = await Promise.all([getTracksByArtist(site.id, artist.id), getAlbumsByArtist(site.id, artist.id)]);
   const queue = tracks.map(toQueueTrack);
 
   return (

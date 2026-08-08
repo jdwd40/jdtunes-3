@@ -3,12 +3,14 @@ import { query } from '@/lib/db';
 import { getObjectBuffer } from '@/lib/storage';
 import { sanitizeFilename } from '@/lib/metadata';
 import { rateLimit } from '@/lib/rate-limit';
+import { getActiveSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
-/** Public MP3 download with sanitized "Artist - Title.mp3" filename + download counting. */
+/** Public MP3 download with sanitized "Artist - Title.mp3" filename + download counting. 404s for tracks belonging to another site. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const site = await getActiveSite();
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
   if (!rateLimit(`download:${ip}`, 30, 60_000)) {
     return new NextResponse('Rate limited', { status: 429 });
@@ -19,8 +21,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
      FROM tracks t
      LEFT JOIN track_artists ta ON ta.track_id = t.id
      LEFT JOIN artists a ON a.id = ta.artist_id
-     WHERE t.id = $1 GROUP BY t.id`,
-    [id],
+     WHERE t.id = $1 AND t.site_id = $2 GROUP BY t.id`,
+    [id, site.id],
   );
   const track = res.rows[0];
   if (!track) return new NextResponse('Not found', { status: 404 });

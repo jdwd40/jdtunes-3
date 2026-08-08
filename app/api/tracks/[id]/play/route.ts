@@ -2,19 +2,21 @@ import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { query } from '@/lib/db';
 import { timeBucket } from '@/lib/rate-limit';
+import { getActiveSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Play counting with a dedupe window: one counted play per track per client per window.
- * Dedupe hash is one-way (no reversible PII stored).
+ * Dedupe hash is one-way (no reversible PII stored). 404s for tracks belonging to another site.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const site = await getActiveSite();
   const windowMinutes = parseInt(process.env.PLAY_COUNT_WINDOW_MINUTES || '5', 10);
   const windowMs = windowMinutes * 60_000;
 
-  const track = await query('SELECT id FROM tracks WHERE id = $1', [id]);
+  const track = await query('SELECT id FROM tracks WHERE id = $1 AND site_id = $2', [id, site.id]);
   if (!track.rows[0]) return NextResponse.json({ ok: false }, { status: 404 });
 
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';

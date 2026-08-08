@@ -2,6 +2,34 @@
 
 export type UUID = string;
 
+export interface SiteThemeConfig {
+  accent?: string;
+  accent_hover?: string;
+  accent_light?: string;
+  accent_contrast?: string;
+  bg?: string;
+  bg_elev?: string;
+  bg_elev2?: string;
+  hero_kicker?: string;
+  hero_title?: string;
+  hero_subtitle?: string;
+  logo_path?: string;
+  favicon_path?: string;
+}
+
+export interface Site {
+  id: UUID;
+  slug: string;
+  domain: string;
+  name: string;
+  logo_url: string | null;
+  description: string | null;
+  theme_config: SiteThemeConfig;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Profile {
   id: UUID; // matches auth.users.id
   email: string;
@@ -13,6 +41,7 @@ export interface Profile {
 
 export interface Artist {
   id: UUID;
+  site_id: UUID;
   name: string;
   slug: string;
   image_path: string | null;
@@ -23,6 +52,7 @@ export interface Artist {
 
 export interface Track {
   id: UUID;
+  site_id: UUID;
   title: string;
   audio_path: string; // e.g. jdtunes-audio/<id>.mp3
   image_path: string; // jdtunes-images/<id>.jpg or similar
@@ -47,6 +77,7 @@ export interface TrackArtist {
 
 export interface Album {
   id: UUID;
+  site_id: UUID;
   title: string;
   slug: string;
   cover_path: string | null;
@@ -63,6 +94,7 @@ export interface AlbumTrack {
 
 export interface Playlist {
   id: UUID;
+  site_id: UUID;
   title: string;
   slug: string;
   cover_path: string | null;
@@ -80,6 +112,7 @@ export interface PlaylistTrack {
 
 export interface HomepageFeature {
   id: UUID;
+  site_id: UUID;
   feature_type: 'track' | 'artist' | 'album' | 'playlist';
   ref_id: UUID;
   position: number;

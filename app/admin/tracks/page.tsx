@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { query } from '@/lib/db';
+import { getAdminSite } from '@/lib/site';
 import { TrackAdminList, type AdminTrackRow } from '@/components/admin/TrackAdminList';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · Tracks' };
 
 export default async function AdminTracksPage() {
+  const site = await getAdminSite();
   const res = await query<AdminTrackRow & { artist_names: string }>(
     `SELECT t.id, t.title, t.play_count, t.favourite_count, t.download_count,
        COALESCE(string_agg(a.name, ', ' ORDER BY ta.position), '') AS artist_names,
@@ -13,7 +15,9 @@ export default async function AdminTracksPage() {
      FROM tracks t
      LEFT JOIN track_artists ta ON ta.track_id = t.id
      LEFT JOIN artists a ON a.id = ta.artist_id
+     WHERE t.site_id = $1
      GROUP BY t.id ORDER BY t.created_at DESC`,
+    [site.id],
   );
   const tracks: AdminTrackRow[] = res.rows.map((r) => ({
     id: r.id,

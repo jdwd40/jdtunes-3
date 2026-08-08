@@ -30,10 +30,15 @@ export async function ensureStorageDirs() {
   await fs.mkdir(path.join(STORAGE_ROOT, 'jdtunes-images'), { recursive: true });
 }
 
-/** Save a buffer under `<bucket>/<filename>`; returns the object path to store in DB. */
-export async function saveFile(bucket: Bucket, filename: string, buffer: Buffer): Promise<string> {
+/**
+ * Save a buffer under `<bucket>/<siteSlug>/<filename>`; returns the object path to store in DB.
+ * Existing top-level objects (`<bucket>/<filename>`, pre-multisite) are never touched — new
+ * uploads are simply nested one level deeper per site.
+ */
+export async function saveFile(bucket: Bucket, siteSlug: string, filename: string, buffer: Buffer): Promise<string> {
+  const cleanSite = siteSlug.replace(/[^A-Za-z0-9-]/g, '_');
   const cleanName = path.basename(filename).replace(/[^A-Za-z0-9._-]/g, '_');
-  const objectPath = `${bucket}/${cleanName}`;
+  const objectPath = `${bucket}/${cleanSite}/${cleanName}`;
   await ensureStorageDirs();
   const fullPath = path.join(STORAGE_ROOT, objectPath);
   await fs.mkdir(path.dirname(fullPath), { recursive: true });

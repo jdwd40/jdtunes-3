@@ -1,10 +1,12 @@
 import { query } from '@/lib/db';
+import { getAdminSite } from '@/lib/site';
 import { FeaturedTracksManager, type FeaturedTrackRow } from '@/components/admin/FeaturedTracksManager';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · Featured tracks' };
 
 export default async function AdminFeaturedPage() {
+  const site = await getAdminSite();
   const res = await query<
     FeaturedTrackRow & {
       artist_names: string;
@@ -27,8 +29,10 @@ export default async function AdminFeaturedPage() {
        hf.position AS feature_position,
        (hf.ref_id IS NOT NULL) AS is_featured
      FROM tracks t
-     LEFT JOIN homepage_features hf ON hf.feature_type = 'track' AND hf.ref_id = t.id
+     LEFT JOIN homepage_features hf ON hf.feature_type = 'track' AND hf.ref_id = t.id AND hf.site_id = t.site_id
+     WHERE t.site_id = $1
      ORDER BY t.created_at DESC`,
+    [site.id],
   );
 
   const tracks: FeaturedTrackRow[] = res.rows.map((r) => ({

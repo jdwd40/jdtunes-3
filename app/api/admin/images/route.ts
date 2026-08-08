@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { getCurrentUser } from '@/lib/auth';
 import { saveFile } from '@/lib/storage';
+import { getAdminSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
   if (!user || user.role !== 'admin') {
     return NextResponse.json({ ok: false, error: 'Admin only.' }, { status: 403 });
   }
+  const site = await getAdminSite();
   const form = await request.formData();
   const file = form.get('file');
   if (!(file instanceof File) || file.size <= 0) {
@@ -25,6 +27,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: 'Image exceeds the 10MB limit.' }, { status: 400 });
   }
   const ext = file.type === 'image/png' ? '.png' : file.type === 'image/webp' ? '.webp' : '.jpg';
-  const objectPath = await saveFile('jdtunes-images', `${crypto.randomUUID()}${ext}`, Buffer.from(await file.arrayBuffer()));
+  const objectPath = await saveFile('jdtunes-images', site.slug, `${crypto.randomUUID()}${ext}`, Buffer.from(await file.arrayBuffer()));
   return NextResponse.json({ ok: true, path: objectPath, url: `/api/images?path=${encodeURIComponent(objectPath)}` });
 }
