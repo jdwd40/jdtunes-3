@@ -5,6 +5,7 @@ import { getActiveSite } from '@/lib/site';
 import { TrackCard, EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { AlbumCard } from '@/components/AlbumCard';
+import { DelayVectorHome } from '@/components/DelayVectorHome';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +26,13 @@ export default async function HomePage() {
     getLatestTracks(site.id, 8),
   ]);
   const fallback = defaultHero(site.name);
+
+  // Delay Vector gets the band landing page; every other site keeps the
+  // standard catalogue homepage below.
+  if (site.slug === 'delayvector') {
+    return <DelayVectorHome features={features} albums={albums} latest={latest} />;
+  }
+
   const hero = {
     kicker: site.theme_config.hero_kicker || fallback.kicker,
     title: site.theme_config.hero_title || fallback.title,
@@ -49,8 +57,6 @@ export default async function HomePage() {
         <h1 className="home-hero-title text-3xl font-bold tracking-tight sm:text-4xl">{hero.title}</h1>
         <p className="home-hero-subtitle mt-2 max-w-xl text-sm text-[var(--text-muted)]">{hero.subtitle}</p>
       </section>
-
-      {site.slug === 'delayvector' && <DelayVectorVisualStrip />}
 
       {featuredTracks.length > 0 && (
         <section>
@@ -145,45 +151,6 @@ export default async function HomePage() {
         <EmptyState title="The library is empty" hint="Once the first tracks are published they will appear here." />
       )}
     </div>
-  );
-}
-
-/**
- * Editorial strip of verified Delay Vector scene photography. Local bundled
- * WebP derivatives (see `public/brand/delayvector/`, optimised from the
- * supplied rasters in `source/`); styled only under [data-site='delayvector'].
- */
-const DELAY_VECTOR_STRIP = [
-  {
-    src: '/brand/delayvector/strip-rave.webp',
-    alt: 'Crowd silhouettes under cyan lasers in an underground rave tunnel',
-    caption: 'Tunnel signal',
-  },
-  {
-    src: '/brand/delayvector/strip-pirate.webp',
-    alt: 'Hooded crowd in the rain on a city estate street at night',
-    caption: 'Pirate radio',
-  },
-  {
-    src: '/brand/delayvector/strip-estate.webp',
-    alt: 'Storm clouds over estate tower blocks, black and white',
-    caption: 'Estate clouds',
-  },
-] as const;
-
-function DelayVectorVisualStrip() {
-  return (
-    <section aria-label="Delay Vector scene photography">
-      <div className="dv-visual-strip">
-        {DELAY_VECTOR_STRIP.map((shot) => (
-          <figure key={shot.src} className="dv-visual-card">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={shot.src} alt={shot.alt} width={960} height={538} loading="lazy" decoding="async" />
-            <figcaption>{shot.caption}</figcaption>
-          </figure>
-        ))}
-      </div>
-    </section>
   );
 }
 

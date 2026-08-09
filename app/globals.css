@@ -562,6 +562,249 @@ html[data-site='delayvector'] {
   transform: skewX(-16deg);
 }
 
+/* ==========================================================================
+   Delay Vector band revamp — landing page + /listen route.
+   All rules scoped to [data-site='delayvector']; other sites untouched.
+   ========================================================================== */
+
+/* Nav: the "Listen" route gets a condensed acid treatment so it reads as the
+   doorway into the music, not just another link. */
+[data-site='delayvector'] .dv-listen-link {
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+}
+
+/* Landing hero: a little taller than the shared hero so the editorial copy
+   and CTA row breathe over the DJ scene photo. */
+[data-site='delayvector'] .dv-hero {
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-hero {
+    min-height: 420px;
+  }
+}
+
+/* Hazard-edged primary CTA; ghost CTA keeps a hard keyline. */
+[data-site='delayvector'] .dv-cta {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  padding: 0.7rem 1.35rem;
+}
+
+[data-site='delayvector'] .dv-cta-ghost {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  padding: 0.7rem 1.35rem;
+}
+
+/* Manifesto: oversized condensed lines with a hard acid keyline — poster
+   energy, asymmetric on wide screens via alternating indent. */
+[data-site='delayvector'] .dv-manifesto {
+  border-left: 3px solid var(--accent);
+  padding: 0.5rem 0 0.5rem 1rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+[data-site='delayvector'] .dv-manifesto p {
+  margin: 0;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-style: italic;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  font-size: clamp(1.25rem, 3.4vw, 2rem);
+  color: var(--text);
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-manifesto p:nth-child(even) {
+    margin-left: 2.5rem;
+    color: var(--text-muted);
+  }
+}
+
+/* Members: "the people behind the signal". Flyer frames, portrait imagery. */
+[data-site='delayvector'] .dv-members {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-members {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+[data-site='delayvector'] .dv-member-card {
+  margin: 0;
+  border: 1px solid var(--border-light);
+  background: var(--bg-elev);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  transition: border-color 0.12s ease;
+}
+
+[data-site='delayvector'] .dv-member-card:hover {
+  border-color: var(--accent);
+}
+
+[data-site='delayvector'] .dv-member-image {
+  overflow: hidden;
+}
+
+[data-site='delayvector'] .dv-member-image img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  filter: saturate(0.9) contrast(1.05);
+}
+
+[data-site='delayvector'] .dv-member-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0.8rem 0.9rem;
+  border-top: 2px solid var(--accent);
+}
+
+[data-site='delayvector'] .dv-member-names {
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 1.05rem;
+  color: var(--accent-light);
+}
+
+[data-site='delayvector'] .dv-member-epithet {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+}
+
+[data-site='delayvector'] .dv-member-signal {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--text-dim);
+}
+
+/* Closing CTA band: hard keylines top and bottom, condensed shout. */
+[data-site='delayvector'] .dv-listen-cta {
+  border-top: 2px solid var(--accent);
+  border-bottom: 1px solid var(--border-light);
+  padding: 1.75rem 0 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+[data-site='delayvector'] .dv-listen-cta-kicker {
+  margin: 0;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+}
+
+[data-site='delayvector'] .dv-listen-cta-title {
+  margin: 0;
+  max-width: 34ch;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  font-size: clamp(1.3rem, 3.6vw, 2.1rem);
+}
+
+/* /listen hero: tunnel-rave photo under the same scrim discipline as the
+   landing hero so copy stays readable at every width. */
+[data-site='delayvector'] .dv-listen-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  background-image: linear-gradient(
+      100deg,
+      rgba(11, 12, 9, 0.94) 0%,
+      rgba(11, 12, 9, 0.85) 40%,
+      rgba(11, 12, 9, 0.45) 75%,
+      rgba(11, 12, 9, 0.25) 100%
+    ),
+    url('/brand/delayvector/strip-rave.webp');
+  background-size: auto, cover;
+  background-position: 0 0, center;
+  background-repeat: no-repeat, no-repeat;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+}
+
+@media (max-width: 639px) {
+  [data-site='delayvector'] .dv-listen-hero {
+    background-image: linear-gradient(rgba(11, 12, 9, 0.88), rgba(11, 12, 9, 0.78)),
+      url('/brand/delayvector/strip-rave.webp');
+    background-size: auto, cover;
+    background-position: 0 0, center;
+  }
+}
+
+/* Atmospheric empty state: estate storm clouds behind the "signal is silent"
+   panel. Used by the landing page and /listen when the catalogue is empty. */
+[data-site='delayvector'] .dv-empty {
+  border: 1px solid var(--border-light);
+  background-image: linear-gradient(rgba(11, 12, 9, 0.86), rgba(11, 12, 9, 0.72)),
+    url('/brand/delayvector/strip-estate.webp');
+  background-size: auto, cover;
+  background-position: 0 0, center;
+  background-repeat: no-repeat, no-repeat;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+}
+
+[data-site='delayvector'] .dv-empty-inner {
+  padding: 3.5rem 1.25rem;
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-empty-inner {
+    padding: 5rem 2rem;
+  }
+}
+
+[data-site='delayvector'] .dv-empty-title {
+  margin: 0;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-style: italic;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: clamp(1.4rem, 4vw, 2.2rem);
+  color: var(--text);
+}
+
+[data-site='delayvector'] .dv-empty-hint {
+  margin: 0.75rem auto 0;
+  max-width: 42ch;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-site='delayvector'] body {
     background-attachment: scroll;

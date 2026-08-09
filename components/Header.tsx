@@ -27,6 +27,11 @@ export async function Header() {
           <Link href="/" className="text-[var(--text-muted)] hover:text-[var(--text)]">
             Home
           </Link>
+          {site.slug === 'delayvector' && (
+            <Link href="/listen" className="dv-listen-link text-[var(--accent-light)] hover:text-[var(--accent-hover)]">
+              Listen
+            </Link>
+          )}
           <Link href="/search" className="text-[var(--text-muted)] hover:text-[var(--text)]">
             Search
           </Link>
