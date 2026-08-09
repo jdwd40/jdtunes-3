@@ -70,7 +70,11 @@ export default async function RootLayout({
   const site = await getActiveSite();
   const style = themeStyle(site.theme_config);
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}>
+    <html
+      lang="en"
+      data-site={site.slug}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
+    >
       <body className="flex min-h-full flex-col bg-[var(--bg)] text-[var(--text)]">
         {style && <style dangerouslySetInnerHTML={{ __html: style }} />}
         <PlayerProvider>

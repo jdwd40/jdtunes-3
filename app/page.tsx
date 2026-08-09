@@ -8,11 +8,14 @@ import { AlbumCard } from '@/components/AlbumCard';
 
 export const dynamic = 'force-dynamic';
 
-const DEFAULT_HERO = {
-  kicker: 'Freqdom Player',
-  title: 'Original music, on your own frequency.',
-  subtitle: 'Albums, tracks and curated playlists — streamed straight from the Freqdom library.',
-};
+/** Fallback hero copy, derived from the active site so non-Freqdom sites brand correctly. */
+function defaultHero(siteName: string) {
+  return {
+    kicker: `${siteName} Player`,
+    title: `Original music, straight from ${siteName}.`,
+    subtitle: `Albums, tracks and curated playlists — streamed straight from the ${siteName} library.`,
+  };
+}
 
 export default async function HomePage() {
   const site = await getActiveSite();
@@ -21,10 +24,11 @@ export default async function HomePage() {
     getAlbumsForBrowse(site.id),
     getLatestTracks(site.id, 8),
   ]);
+  const fallback = defaultHero(site.name);
   const hero = {
-    kicker: site.theme_config.hero_kicker || DEFAULT_HERO.kicker,
-    title: site.theme_config.hero_title || DEFAULT_HERO.title,
-    subtitle: site.theme_config.hero_subtitle || DEFAULT_HERO.subtitle,
+    kicker: site.theme_config.hero_kicker || fallback.kicker,
+    title: site.theme_config.hero_title || fallback.title,
+    subtitle: site.theme_config.hero_subtitle || fallback.subtitle,
   };
 
   const featuredTracks = features.tracks.map(toQueueTrack);
@@ -38,11 +42,15 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-12">
-      <section className="rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--bg-elev)] to-[var(--bg)] px-5 py-8 sm:px-8 sm:py-10">
-        <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-[var(--accent)]">{hero.kicker}</p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{hero.title}</h1>
-        <p className="mt-2 max-w-xl text-sm text-[var(--text-muted)]">{hero.subtitle}</p>
+      <section className="home-hero rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--bg-elev)] to-[var(--bg)] px-5 py-8 sm:px-8 sm:py-10">
+        <p className="home-hero-kicker mb-2 text-xs font-medium uppercase tracking-[0.2em] text-[var(--accent)]">
+          {hero.kicker}
+        </p>
+        <h1 className="home-hero-title text-3xl font-bold tracking-tight sm:text-4xl">{hero.title}</h1>
+        <p className="home-hero-subtitle mt-2 max-w-xl text-sm text-[var(--text-muted)]">{hero.subtitle}</p>
       </section>
+
+      {site.slug === 'delayvector' && <DelayVectorVisualStrip />}
 
       {featuredTracks.length > 0 && (
         <section>
@@ -140,9 +148,48 @@ export default async function HomePage() {
   );
 }
 
+/**
+ * Editorial strip of verified Delay Vector scene photography. Local bundled
+ * WebP derivatives (see `public/brand/delayvector/`, optimised from the
+ * supplied rasters in `source/`); styled only under [data-site='delayvector'].
+ */
+const DELAY_VECTOR_STRIP = [
+  {
+    src: '/brand/delayvector/strip-rave.webp',
+    alt: 'Crowd silhouettes under cyan lasers in an underground rave tunnel',
+    caption: 'Tunnel signal',
+  },
+  {
+    src: '/brand/delayvector/strip-pirate.webp',
+    alt: 'Hooded crowd in the rain on a city estate street at night',
+    caption: 'Pirate radio',
+  },
+  {
+    src: '/brand/delayvector/strip-estate.webp',
+    alt: 'Storm clouds over estate tower blocks, black and white',
+    caption: 'Estate clouds',
+  },
+] as const;
+
+function DelayVectorVisualStrip() {
+  return (
+    <section aria-label="Delay Vector scene photography">
+      <div className="dv-visual-strip">
+        {DELAY_VECTOR_STRIP.map((shot) => (
+          <figure key={shot.src} className="dv-visual-card">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={shot.src} alt={shot.alt} width={960} height={538} loading="lazy" decoding="async" />
+            <figcaption>{shot.caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function SectionHeading({ title, count }: { title: string; count?: number }) {
   return (
-    <div className="mb-4 flex items-baseline gap-2">
+    <div className="section-heading mb-4 flex items-baseline gap-2">
       <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
       {count !== undefined && count > 0 && <span className="text-xs text-[var(--text-dim)]">{count}</span>}
     </div>

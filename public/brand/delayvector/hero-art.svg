@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 320" role="img" aria-label="">
+  <!-- Delay Vector hero artwork: blueprint grid, an acid-lime waveform with a
+       delayed echo, vector nodes/crosshairs and diagonal poster geometry.
+       All strokes are low-alpha so the charcoal hero gradient shows through
+       and overlay text stays readable. -->
+  <defs>
+    <pattern id="dv-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#edf0e2" stroke-opacity="0.05"/>
+    </pattern>
+    <linearGradient id="dv-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c8f527" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="#c8f527" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#c8f527" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="720" height="320" fill="url(#dv-grid)"/>
+
+  <!-- diagonal poster slashes, anchored to the right edge -->
+  <g stroke="#c8f527" stroke-opacity="0.10" stroke-width="2">
+    <line x1="470" y1="-20" x2="640" y2="340"/>
+    <line x1="540" y1="-20" x2="710" y2="340"/>
+  </g>
+  <g stroke="#c8f527" stroke-opacity="0.18" stroke-width="6">
+    <line x1="505" y1="-20" x2="675" y2="340"/>
+  </g>
+
+  <!-- waveform: delayed echo first (dim, offset), then the source signal -->
+  <polyline
+    points="60,168 100,150 140,196 180,120 220,180 260,140 300,210 340,104 380,176 420,132 460,200 500,118 540,168 580,142 620,186 660,152 700,170"
+    fill="none" stroke="#c8f527" stroke-opacity="0.13" stroke-width="8"
+    stroke-linejoin="round" stroke-linecap="round"
+    transform="translate(16 14)"/>
+  <polyline
+    points="60,168 100,150 140,196 180,120 220,180 260,140 300,210 340,104 380,176 420,132 460,200 500,118 540,168 580,142 620,186 660,152 700,170"
+    fill="none" stroke="url(#dv-fade)" stroke-width="3"
+    stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- vector nodes with crosshairs -->
+  <g stroke="#edf0e2" stroke-opacity="0.35" fill="none">
+    <circle cx="180" cy="120" r="5"/>
+    <path d="M180 104v-8M180 136v8M164 120h-8M196 120h8"/>
+    <circle cx="340" cy="104" r="5"/>
+    <path d="M340 88v-8M340 120v8M324 104h-8M356 104h8"/>
+    <circle cx="500" cy="118" r="5"/>
+    <path d="M500 102v-8M500 134v8M484 118h-8M516 118h8"/>
+  </g>
+  <g fill="#c8f527">
+    <circle cx="180" cy="120" r="2"/>
+    <circle cx="340" cy="104" r="2"/>
+    <circle cx="500" cy="118" r="2"/>
+  </g>
+
+  <!-- baseline ruler ticks -->
+  <g stroke="#edf0e2" stroke-opacity="0.12">
+    <path d="M60 268v6M120 268v6M180 268v6M240 268v6M300 268v6M360 268v6M420 268v6M480 268v6M540 268v6M600 268v6M660 268v6"/>
+    <line x1="60" y1="268" x2="700" y2="268"/>
+  </g>
+</svg>

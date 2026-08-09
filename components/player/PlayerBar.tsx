@@ -41,7 +41,7 @@ export function PlayerBar() {
   const seekMax = duration || current.durationSeconds || 0;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-[var(--border)] bg-[var(--player-bg)]/95 backdrop-blur">
+    <div className="player-bar fixed bottom-0 left-0 right-0 z-50 border-t border-[var(--border)] bg-[var(--player-bg)]/95 backdrop-blur">
       {queueOpen && (
         <div className="absolute bottom-full right-0 mb-2 max-h-80 w-full overflow-y-auto rounded-t-xl border border-[var(--border)] bg-[var(--bg-elev)] shadow-2xl sm:mr-2 sm:max-h-96 sm:w-[26rem] sm:rounded-xl">
           <div className="sticky top-0 flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg-elev)] px-4 py-2">

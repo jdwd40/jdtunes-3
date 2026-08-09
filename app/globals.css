@@ -330,3 +330,240 @@ input:focus, textarea:focus, select:focus {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Delay Vector — urban drum-and-bass treatment
+   Scoped to [data-site='delayvector'] (set on <html> by the root layout).
+   The palette is deliberately code-defined here so the site identity is
+   intentional; `html[data-site]` outranks the `:root` theme_config colour
+   overrides injected by the root layout. Other sites are untouched.
+   ========================================================================== */
+
+html[data-site='delayvector'] {
+  /* Near-black charcoal canvas + acid lime accent */
+  --bg: #0b0c09;
+  --bg-elev: #131510;
+  --bg-elev2: #1a1d14;
+  --surface: #21261a;
+  --text: #edf0e2;
+  --text-muted: #aab19b;
+  --text-dim: #767d66;
+  --accent: #c8f527;
+  --accent-hover: #dcff4e;
+  --accent-light: #e7ff8a;
+  --accent-contrast: #151a02;
+  --border: #23281b;
+  --border-light: #3b4130;
+  --player-bg: #0c0e08;
+
+  /* Condensed display stack (system fonts only — no new dependencies). */
+  --dv-display: 'Arial Narrow', 'Liberation Sans Narrow', 'HelveticaNeue-CondensedBold',
+    'Roboto Condensed', 'Segoe UI', sans-serif;
+}
+
+/* Concrete grain: faint halftone dot grid + barely-there diagonal scan lines. */
+[data-site='delayvector'] body {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(237, 240, 226, 0.028) 1px, transparent 1.6px),
+    repeating-linear-gradient(135deg, transparent 0 26px, rgba(200, 245, 39, 0.016) 26px 28px);
+  background-size: 7px 7px, auto;
+  background-attachment: fixed;
+}
+
+/* Condensed display typography for headline hierarchy; body copy stays Geist. */
+[data-site='delayvector'] h1,
+[data-site='delayvector'] h2 {
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+[data-site='delayvector'] h3,
+[data-site='delayvector'] .site-brand {
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  letter-spacing: 0.03em;
+}
+
+/* Header: acid keyline under the nav + italic condensed brand mark. */
+[data-site='delayvector'] header {
+  box-shadow: inset 0 -2px 0 0 var(--accent);
+}
+
+[data-site='delayvector'] .site-brand {
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Hero: angular clipped panel, hazard stripe, oversized ghost watermark.
+   Layer stack (top → bottom): the bundled hero-art SVG linework, a charcoal
+   scrim that keeps the copy column readable, the verified DJ scene photo
+   (optimised WebP, right-anchored so it clears the copy on wide screens),
+   and the base charcoal gradient. */
+[data-site='delayvector'] .home-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0;
+  border-color: var(--border-light);
+  background-image: url('/brand/delayvector/hero-art.svg'),
+    linear-gradient(100deg, rgba(11, 12, 9, 0.96) 0%, rgba(11, 12, 9, 0.9) 34%, rgba(11, 12, 9, 0.5) 58%, rgba(11, 12, 9, 0.12) 78%),
+    url('/brand/delayvector/hero-dj.webp'),
+    linear-gradient(115deg, var(--bg-elev2) 0%, var(--bg-elev) 55%, var(--bg) 100%);
+  background-size: min(76%, 720px) auto, auto, auto 135%, auto;
+  background-position: right -48px center, 0 0, right center, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+  padding-top: calc(2rem + 8px);
+}
+
+/* Small screens: text spans the full hero width, so deepen the scrim and
+   dim the photo to hold contrast. */
+@media (max-width: 639px) {
+  [data-site='delayvector'] .home-hero {
+    background-image: url('/brand/delayvector/hero-art.svg'),
+      linear-gradient(rgba(11, 12, 9, 0.86), rgba(11, 12, 9, 0.72)),
+      url('/brand/delayvector/hero-dj.webp'),
+      linear-gradient(115deg, var(--bg-elev2) 0%, var(--bg-elev) 55%, var(--bg) 100%);
+  }
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .home-hero {
+    padding-top: calc(2.5rem + 8px);
+  }
+}
+
+[data-site='delayvector'] .home-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 10px, transparent 10px 20px);
+}
+
+[data-site='delayvector'] .home-hero::after {
+  content: 'DV//';
+  position: absolute;
+  right: -0.25rem;
+  bottom: -1.9rem;
+  font-family: var(--dv-display), sans-serif;
+  font-size: 7rem;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1;
+  color: rgba(200, 245, 39, 0.05);
+  -webkit-text-stroke: 1px rgba(200, 245, 39, 0.14);
+  pointer-events: none;
+}
+
+[data-site='delayvector'] .home-hero-kicker {
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-style: italic;
+  letter-spacing: 0.3em;
+}
+
+[data-site='delayvector'] .home-hero-kicker::before {
+  content: '// ';
+}
+
+[data-site='delayvector'] .home-hero-title {
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-style: italic;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.05;
+  max-width: 24ch;
+}
+
+/* Section headings: skewed accent tick before condensed uppercase titles. */
+[data-site='delayvector'] .section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+
+[data-site='delayvector'] .section-heading h2::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.7rem;
+  flex-shrink: 0;
+  background: var(--accent);
+  transform: skewX(-16deg);
+}
+
+/* Player: acid top rail keeps the deck visible against the charcoal page. */
+[data-site='delayvector'] .player-bar {
+  border-top: 2px solid var(--accent);
+}
+
+/* Compact uppercase buttons reinforce the flyer/poster rhythm. */
+[data-site='delayvector'] .btn {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Editorial visual strip: verified Delay Vector scene photography (optimised
+   local WebP). Flyer-style clipped frames with acid ticks; images are lazy
+   loaded below the hero so first paint stays light. */
+[data-site='delayvector'] .dv-visual-strip {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-visual-strip {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+[data-site='delayvector'] .dv-visual-card {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  background: var(--bg-elev);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+}
+
+[data-site='delayvector'] .dv-visual-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  filter: saturate(0.85) contrast(1.04);
+}
+
+[data-site='delayvector'] .dv-visual-card figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+}
+
+[data-site='delayvector'] .dv-visual-card figcaption::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.55rem;
+  flex-shrink: 0;
+  background: var(--accent);
+  transform: skewX(-16deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-site='delayvector'] body {
+    background-attachment: scroll;
+  }
+}
