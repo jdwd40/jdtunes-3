@@ -6,6 +6,7 @@ import { TrackCard, EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { AlbumCard } from '@/components/AlbumCard';
 import { DelayVectorHome } from '@/components/DelayVectorHome';
+import { KLuvHome } from '@/components/KLuvHome';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +32,12 @@ export default async function HomePage() {
   // standard catalogue homepage below.
   if (site.slug === 'delayvector') {
     return <DelayVectorHome features={features} albums={albums} latest={latest} />;
+  }
+
+  // K-LUV gets the glamorous music-first home (gallery + listen section);
+  // every other site keeps the standard catalogue homepage below.
+  if (site.slug === 'kluv') {
+    return <KLuvHome site={site} features={features} albums={albums} latest={latest} />;
   }
 
   const hero = {
