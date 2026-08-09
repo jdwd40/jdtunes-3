@@ -52,11 +52,13 @@ describe('Delay Vector night-ui copy', () => {
     expect(last.meter).toBe('£0.00');
   });
 
-  it('gives the firm one door number per member card', () => {
-    expect(DELAY_VECTOR_FIRM.doorNumbers.length).toBe(5);
-    for (const n of DELAY_VECTOR_FIRM.doorNumbers) {
-      expect(/^\d{2}$/.test(n)).toBe(true);
-    }
+  it('gives the firm obvious open/close action labels — no door language', () => {
+    expect(DELAY_VECTOR_FIRM.openLabel.trim().length).toBeGreaterThan(0);
+    expect(DELAY_VECTOR_FIRM.closeLabel.trim().length).toBeGreaterThan(0);
+    expect(DELAY_VECTOR_FIRM.openLabel).not.toBe(DELAY_VECTOR_FIRM.closeLabel);
+    expect(DELAY_VECTOR_FIRM.openLabel.toLowerCase()).not.toContain('door');
+    expect(DELAY_VECTOR_FIRM.closeLabel.toLowerCase()).not.toContain('door');
+    expect(DELAY_VECTOR_FIRM.intro.toLowerCase()).not.toContain('door');
   });
 });
 

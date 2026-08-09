@@ -25,8 +25,8 @@ import { DelayVectorFirm } from '@/components/DelayVectorFirm';
  *
  * Architecture (top → bottom): signal hero → TRANSMISSION PLAYER (the music
  * section, real catalogue data) → manifesto → THE BLOCK (discography as a
- * tower façade) → THE FIRM (members as landing doors) → RENT IS THE SENTENCE
- * (no neon) → SATURDAY (full-bleed release) → COMEDOWN. The Monday/Saturday
+ * tower façade) → THE FIRM (meet-the-crew portrait card grid) → RENT IS
+ * THE SENTENCE (no neon) → SATURDAY (full-bleed release) → COMEDOWN. The Monday/Saturday
  * dial and the first-visit signal lock live in the root layout.
  */
 export function DelayVectorHome({
@@ -119,7 +119,7 @@ export function DelayVectorHome({
         </section>
       )}
 
-      {/* THE FIRM — members as landing doors (client: aria-expanded doors). */}
+      {/* THE FIRM — meet-the-crew portrait card grid (client: aria-expanded cards). */}
       <section aria-labelledby="dv-firm-heading">
         <p className="dv-section-kicker">{'//'} {DELAY_VECTOR_FIRM.kicker}</p>
         <div className="section-heading mb-1 flex items-baseline gap-2">

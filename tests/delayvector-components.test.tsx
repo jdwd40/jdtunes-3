@@ -4,7 +4,9 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { PlayerProvider } from '@/components/player/PlayerProvider';
 import { DelayVectorBlock } from '@/components/DelayVectorBlock';
 import { DelayVectorDial } from '@/components/DelayVectorDial';
+import { DelayVectorFirm } from '@/components/DelayVectorFirm';
 import { DelayVectorSignalLock } from '@/components/DelayVectorSignalLock';
+import { DELAY_VECTOR_MEMBERS } from '@/lib/delayvector';
 import {
   DV_DIAL_STORAGE_KEY,
   DV_FLASH_STORAGE_KEY,
@@ -154,6 +156,73 @@ describe('DelayVectorDial', () => {
     fireEvent.click(toggle);
     expect(document.documentElement.dataset.dvFlash).toBeUndefined();
     expect(window.localStorage.getItem(DV_FLASH_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe('DelayVectorFirm', () => {
+  it('shows a visible portrait image, name and role on every card by default — no blank placeholders', () => {
+    const { container, getAllByRole } = render(<DelayVectorFirm />);
+    expect(getAllByRole('button')).toHaveLength(5);
+    for (const member of DELAY_VECTOR_MEMBERS) {
+      const card = container.querySelector(`.dv-card[data-member='${member.key}']`);
+      expect(card, `card for ${member.key}`).toBeTruthy();
+      const img = card!.querySelector('img.dv-card-portrait');
+      expect(img?.getAttribute('src')).toBe(member.image);
+      // Real, described image — not a blank alt-less slab.
+      expect(img?.getAttribute('alt')).toBe(member.alt);
+      // Portrait is visible in the card face, not behind a hidden panel.
+      expect(img!.closest('[hidden]')).toBeNull();
+      expect(card!.textContent).toContain(member.names.join(' · '));
+      expect(card!.textContent).toContain(member.epithet);
+    }
+  });
+
+  it('visibly identifies the two main singers and the friend of the band', () => {
+    const { container } = render(<DelayVectorFirm />);
+    const epithetsOf = (key: string) =>
+      container.querySelector(`.dv-card[data-member='${key}'] .dv-card-epithet`)?.textContent;
+    expect(epithetsOf('sasha')).toBe('Main singer');
+    expect(epithetsOf('stacey')).toBe('Main singer');
+    expect(epithetsOf('libby')).toBe('Friend of the band');
+  });
+
+  it('makes every card a button with an explicit action and correct aria wiring', () => {
+    const { getAllByRole } = render(<DelayVectorFirm />);
+    const buttons = getAllByRole('button', { name: /View signal/ });
+    expect(buttons).toHaveLength(5);
+    for (const button of buttons) {
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      const panelId = button.getAttribute('aria-controls');
+      expect(panelId).toBeTruthy();
+      const panel = document.getElementById(panelId!);
+      expect(panel).toBeTruthy();
+      expect(panel!.hidden).toBe(true);
+    }
+  });
+
+  it('opening a card reveals the signal copy with a strong selected state and keeps the portrait visible', () => {
+    const { container, getByRole, getByText } = render(<DelayVectorFirm />);
+    const sasha = getByRole('button', { name: /Sasha/ });
+    fireEvent.click(sasha);
+    expect(sasha.getAttribute('aria-expanded')).toBe('true');
+    expect(sasha.textContent).toContain('Close signal');
+    const panel = document.getElementById(sasha.getAttribute('aria-controls')!);
+    expect(panel!.hidden).toBe(false);
+    expect(getByText(/cuts through the static/)).toBeTruthy();
+    const card = container.querySelector(".dv-card[data-member='sasha']")!;
+    expect(card.getAttribute('data-open')).toBe('true');
+    // The portrait is still there and still visible while the panel is open.
+    const img = card.querySelector('img.dv-card-portrait');
+    expect(img).toBeTruthy();
+    expect(img!.closest('[hidden]')).toBeNull();
+    // Only one card open at a time: opening another closes the first.
+    fireEvent.click(getByRole('button', { name: /Rocky/ }));
+    expect(sasha.getAttribute('aria-expanded')).toBe('false');
+    expect(panel!.hidden).toBe(true);
+    // Toggling the open card closes it again.
+    const rocky = getByRole('button', { name: /Rocky/ });
+    fireEvent.click(rocky);
+    expect(rocky.getAttribute('aria-expanded')).toBe('false');
   });
 });
 

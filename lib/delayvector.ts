@@ -194,14 +194,20 @@ export function buildBlockWindows<T extends { id: string }>(
   return windows;
 }
 
-/** The firm: members as landing doors. JD's door never resolves beyond the silhouette. */
+/**
+ * The firm: an obvious portrait card grid. Every card leads with the member's
+ * real portrait image, name and epithet, plus an explicit VIEW SIGNAL action
+ * that expands a panel with the cryptic signal copy. No door metaphor — the
+ * portraits are the presentation.
+ */
 export const DELAY_VECTOR_FIRM = {
   kicker: 'The firm',
-  title: 'Meet them on the landing',
-  intro: 'Five people, five doors. You meet them the way you would on the landing — through a gap, on their terms.',
-  doorNumbers: ['01', '02', '03', '04', '05'] as const,
-  openLabel: 'Open the door',
-  closeLabel: 'Close the door',
+  title: 'Meet the crew',
+  intro:
+    'Five people behind the signal. Every card shows the face — press VIEW SIGNAL to read what the frequency says about them.',
+  openLabel: 'View signal',
+  closeLabel: 'Close signal',
+  signalKicker: 'The signal',
 };
 
 /**

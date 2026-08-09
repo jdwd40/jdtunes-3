@@ -1023,7 +1023,7 @@ html[data-site='delayvector']:not([data-dv-flash='reduced']) .dv-ghost::after {
 [data-site='delayvector'] .dv-flash-toggle:focus-visible,
 [data-site='delayvector'] .dv-signal-skip:focus-visible,
 [data-site='delayvector'] .dv-window-button:focus-visible,
-[data-site='delayvector'] .dv-door-button:focus-visible {
+[data-site='delayvector'] .dv-card-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -1241,125 +1241,102 @@ html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:focus-
 }
 
 /* --------------------------------------------------------------------------
-   THE FIRM — members as landing doors.
+   THE FIRM / MEET THE CREW — an obvious portrait card grid. The portrait is
+   the face of every card: it fills most of the card, fully visible by
+   default, with a strong but tasteful treatment (full-bleed cover image,
+   accent underline). Name, epithet and an explicit VIEW/CLOSE SIGNAL action
+   sit beneath the image; the whole card is one button and the expanded panel
+   appears below it. No door metaphor, no blank slabs.
    ------------------------------------------------------------------------ */
 [data-site='delayvector'] .dv-firm {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0.9rem;
+  gap: 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 560px) {
+  [data-site='delayvector'] .dv-firm {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 960px) {
   [data-site='delayvector'] .dv-firm {
     grid-template-columns: repeat(3, 1fr);
   }
 }
 
-[data-site='delayvector'] .dv-door {
-  border: 1px solid var(--border-light);
-  background: var(--bg-elev);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
-}
-
-[data-site='delayvector'] .dv-door-button {
+[data-site='delayvector'] .dv-card {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  border: 1px solid var(--border-light);
+  background: var(--bg-elev);
+  transition: border-color var(--dv-t8) ease;
+}
+
+[data-site='delayvector'] .dv-card[data-open='true'] {
+  border-color: var(--accent);
+}
+
+[data-site='delayvector'] .dv-card-button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   width: 100%;
-  padding: 0.8rem;
+  padding: 0 0 0.9rem;
   background: transparent;
   border: 0;
   cursor: pointer;
   text-align: left;
 }
 
-[data-site='delayvector'] .dv-door-slab {
+/* The media block: the portrait fills it edge to edge, always visible. */
+[data-site='delayvector'] .dv-card-media {
   position: relative;
   display: block;
-  height: 120px;
-  border: 1px solid #2b2e30;
-  background: linear-gradient(180deg, #1d1f21, #141618);
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  background: #0a0c0d;
+  border-bottom: 2px solid var(--dv-tarmac);
   transition: border-color var(--dv-t8) ease;
 }
 
-[data-site='delayvector'] .dv-door[data-open='true'] .dv-door-slab {
-  border-color: var(--accent);
+[data-site='delayvector'] .dv-card-button:hover .dv-card-media,
+[data-site='delayvector'] .dv-card[data-open='true'] .dv-card-media {
+  border-bottom-color: var(--accent);
 }
 
-[data-site='delayvector'] .dv-door-number {
-  position: absolute;
-  top: 8px;
-  left: 10px;
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.24em;
-  color: var(--dv-concrete);
-}
-
-[data-site='delayvector'] .dv-door-peephole {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
-  border-radius: 9999px;
-  border: 2px solid #3a3e3e;
-  background: #0a0c0d;
-  transition: box-shadow var(--dv-t8) ease;
-}
-
-[data-site='delayvector'] .dv-door[data-open='true'] .dv-door-peephole {
-  box-shadow: 0 0 10px rgba(255, 190, 92, 0.5);
-  border-color: var(--accent);
-}
-
-/* JD's door: spyhole only — the peephole never lights, even open. */
-[data-site='delayvector'] .dv-door[data-door='jd'][data-open='true'] .dv-door-peephole {
-  box-shadow: none;
-  border-color: #3a3e3e;
-}
-
-[data-site='delayvector'] .dv-door-action {
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 0.66rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-[data-site='delayvector'] .dv-door-panel {
-  padding: 0 0.8rem 0.8rem;
-}
-
-[data-site='delayvector'] .dv-door-figure {
-  margin: 0;
-}
-
-[data-site='delayvector'] .dv-door-figure img {
+[data-site='delayvector'] .dv-card-portrait {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 5;
+  height: 100%;
   object-fit: cover;
-  border: 1px solid var(--border-light);
+  filter: saturate(1.08) contrast(1.05);
+  transform: scale(1.001);
+  transition: transform var(--dv-t8) ease;
+}
+
+[data-site='delayvector'] .dv-card-button:hover .dv-card-portrait,
+[data-site='delayvector'] .dv-card[data-open='true'] .dv-card-portrait {
+  transform: scale(1.03);
 }
 
 /* Rocky stays monochrome — he belongs to the estate imagery. */
-[data-site='delayvector'] .dv-door[data-door='rocky'] .dv-door-figure img {
+[data-site='delayvector'] .dv-card[data-member='rocky'] .dv-card-portrait {
   filter: grayscale(1) contrast(1.08) !important;
 }
 
-[data-site='delayvector'] .dv-door-caption {
+[data-site='delayvector'] .dv-card-id {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding-top: 0.6rem;
+  gap: 0.15rem;
+  padding: 0.7rem 0.9rem 0.55rem;
 }
 
-[data-site='delayvector'] .dv-door-names {
+[data-site='delayvector'] .dv-card-names {
   font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
   font-weight: 700;
   text-transform: uppercase;
@@ -1367,16 +1344,60 @@ html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:focus-
   color: var(--accent-light);
 }
 
-[data-site='delayvector'] .dv-door-epithet {
+[data-site='delayvector'] .dv-card-epithet {
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.18em;
   color: var(--text-muted);
 }
 
-[data-site='delayvector'] .dv-door-signal {
-  margin-top: 0.3rem;
-  font-size: 0.8rem;
+/* The explicit action row: pinned to the card foot, with an arrow cue. */
+[data-site='delayvector'] .dv-card-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: auto 0.9rem 0;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--dv-tarmac);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+[data-site='delayvector'] .dv-card-arrow {
+  display: inline-block;
+  transition: transform var(--dv-t8) ease;
+}
+
+[data-site='delayvector'] .dv-card-button:hover .dv-card-arrow {
+  transform: translateX(4px);
+}
+
+/* The expanded panel: selected, readable, clearly part of the card. The
+   portrait above stays fully visible while it is open. */
+[data-site='delayvector'] .dv-card-panel {
+  margin: 0 0.7rem 0.7rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border-light);
+  border-left: 3px solid var(--accent);
+  background: rgba(5, 7, 10, 0.6);
+}
+
+[data-site='delayvector'] .dv-card-panel-kicker {
+  margin: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+[data-site='delayvector'] .dv-card-signal {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
   font-style: italic;
   color: var(--text-dim);
 }
@@ -1555,9 +1576,20 @@ html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:focus-
 
   [data-site='delayvector'] .dv-dial-globe,
   [data-site='delayvector'] .dv-window-button,
-  [data-site='delayvector'] .dv-door-slab,
-  [data-site='delayvector'] .dv-door-peephole {
+  [data-site='delayvector'] .dv-card,
+  [data-site='delayvector'] .dv-card-media,
+  [data-site='delayvector'] .dv-card-portrait,
+  [data-site='delayvector'] .dv-card-arrow {
     transition: none;
+  }
+
+  [data-site='delayvector'] .dv-card-button:hover .dv-card-arrow {
+    transform: none;
+  }
+
+  [data-site='delayvector'] .dv-card-button:hover .dv-card-portrait,
+  [data-site='delayvector'] .dv-card[data-open='true'] .dv-card-portrait {
+    transform: none;
   }
 
   /* The narrowing column stays fixed width. */
