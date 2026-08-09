@@ -11,21 +11,29 @@ import {
 
 /**
  * Delay Vector band content is deliberately constrained: only the identities
- * the user supplied (Rocky; Sasha, Libby, Stacey; JD) may appear, every image
+ * the user supplied (Rocky, Sasha, Stacey, Libby, JD) may appear, every image
  * must be a bundled local asset under public/brand/delayvector/, and the copy
  * must stay non-empty so the landing page never renders a hollow section.
  */
 describe('Delay Vector members', () => {
   it('covers exactly the supplied identities, in display order', () => {
-    expect(DELAY_VECTOR_MEMBERS.map((m) => m.key)).toEqual(['rocky', 'girls', 'jd']);
+    expect(DELAY_VECTOR_MEMBERS.map((m) => m.key)).toEqual(['rocky', 'sasha', 'stacey', 'libby', 'jd']);
     expect(DELAY_VECTOR_MEMBERS[0].names).toEqual(['Rocky']);
-    expect(DELAY_VECTOR_MEMBERS[1].names).toEqual(['Sasha', 'Libby', 'Stacey']);
-    expect(DELAY_VECTOR_MEMBERS[2].names).toEqual(['JD']);
+    expect(DELAY_VECTOR_MEMBERS[1].names).toEqual(['Sasha']);
+    expect(DELAY_VECTOR_MEMBERS[2].names).toEqual(['Stacey']);
+    expect(DELAY_VECTOR_MEMBERS[3].names).toEqual(['Libby']);
+    expect(DELAY_VECTOR_MEMBERS[4].names).toEqual(['JD']);
   });
 
   it('keeps the user-supplied epithets', () => {
     const epithets = DELAY_VECTOR_MEMBERS.map((m) => m.epithet.toLowerCase());
-    expect(epithets).toEqual(['the guy in the hoodie', 'the girls', 'the silhouetted dj']);
+    expect(epithets).toEqual([
+      'the guy in the hoodie',
+      'main singer',
+      'main singer',
+      'friend of the band',
+      'the silhouetted dj',
+    ]);
   });
 
   it('gives every member alt text and a non-empty cryptic line', () => {

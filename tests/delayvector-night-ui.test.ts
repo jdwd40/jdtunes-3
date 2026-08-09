@@ -53,7 +53,7 @@ describe('Delay Vector night-ui copy', () => {
   });
 
   it('gives the firm one door number per member card', () => {
-    expect(DELAY_VECTOR_FIRM.doorNumbers.length).toBe(3);
+    expect(DELAY_VECTOR_FIRM.doorNumbers.length).toBe(5);
     for (const n of DELAY_VECTOR_FIRM.doorNumbers) {
       expect(/^\d{2}$/.test(n)).toBe(true);
     }

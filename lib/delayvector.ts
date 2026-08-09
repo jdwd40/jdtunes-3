@@ -7,7 +7,8 @@
  * biographical facts beyond these names and epithets:
  *
  *   - Rocky — the guy in the hoodie
- *   - Sasha, Libby, Stacey — the girls
+ *   - Sasha and Stacey — the main singers
+ *   - Libby — a friend of the band
  *   - JD — the silhouetted DJ
  *
  * Imagery is limited to the verified supplied files under
@@ -17,7 +18,7 @@
 
 export interface DelayVectorMember {
   /** Stable key for layout/test references. */
-  key: 'rocky' | 'girls' | 'jd';
+  key: 'rocky' | 'sasha' | 'stacey' | 'libby' | 'jd';
   /** Display name line (may hold several names for a shared card). */
   names: string[];
   /** The exact user-supplied epithet — the only "fact" we state. */
@@ -39,12 +40,28 @@ export const DELAY_VECTOR_MEMBERS: readonly DelayVectorMember[] = [
     alt: 'Hooded figure standing in the rain on a city street at night',
   },
   {
-    key: 'girls',
-    names: ['Sasha', 'Libby', 'Stacey'],
-    epithet: 'The girls',
-    signal: 'Three voices. One frequency. You will not catch all of them.',
+    key: 'sasha',
+    names: ['Sasha'],
+    epithet: 'Main singer',
+    signal: 'The voice that cuts through the static and brings the room into focus.',
+    image: '/brand/delayvector/member-sasha.webp',
+    alt: 'Sasha, one of Delay Vector\'s main singers',
+  },
+  {
+    key: 'stacey',
+    names: ['Stacey'],
+    epithet: 'Main singer',
+    signal: 'The voice that turns the signal outward and keeps the night moving.',
+    image: '/brand/delayvector/member-stacey.webp',
+    alt: 'Stacey, one of Delay Vector\'s main singers',
+  },
+  {
+    key: 'libby',
+    names: ['Libby'],
+    epithet: 'Friend of the band',
+    signal: 'Close to the frequency, never asking it to belong to her.',
     image: '/brand/delayvector/member-girls.webp',
-    alt: 'Close portrait of a hooded singer, hand raised to her mouth',
+    alt: 'Libby, a friend of Delay Vector, in a hooded portrait',
   },
   {
     key: 'jd',
@@ -181,8 +198,8 @@ export function buildBlockWindows<T extends { id: string }>(
 export const DELAY_VECTOR_FIRM = {
   kicker: 'The firm',
   title: 'Meet them on the landing',
-  intro: 'Five names, three doors. You meet them the way you would on the landing — through a gap, on their terms.',
-  doorNumbers: ['01', '02', '03'] as const,
+  intro: 'Five people, five doors. You meet them the way you would on the landing — through a gap, on their terms.',
+  doorNumbers: ['01', '02', '03', '04', '05'] as const,
   openLabel: 'Open the door',
   closeLabel: 'Close the door',
 };
