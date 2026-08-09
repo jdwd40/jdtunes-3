@@ -810,3 +810,764 @@ html[data-site='delayvector'] {
     background-attachment: scroll;
   }
 }
+
+/* ==========================================================================
+   Delay Vector — "one streak, two nights" (the new UI).
+   The dial stamps data-dv-state="monday|saturday" on <html>; every rule here
+   keys off it. Freqdom and K-LUV never see any of this.
+   ========================================================================== */
+
+html[data-site='delayvector'] {
+  /* Plan palette (from the supplied imagery, not invented). */
+  --dv-ink: #05070a;
+  --dv-slate: #16262b;
+  --dv-concrete: #9aa0a0;
+  --dv-overcast: #c9cdd1;
+  --dv-tarmac: #3a3e3e;
+  --dv-bone: #f2f0eb;
+  --dv-cyan: #29c5ff;
+  --dv-magenta: #ff2d78;
+  --dv-coral: #e8514f;
+  --dv-go: #2ee06a; /* reserved: live / playing / go. Nothing else. */
+
+  /* The tempo grid: every duration is a division of 174bpm. */
+  --dv-t16: 86ms;
+  --dv-t8: 172ms;
+  --dv-t4: 345ms;
+  --dv-t2: 690ms;
+  --dv-bar: 1379ms;
+
+  /* Delay ghosts: Monday is grey and dry (fast collapse). */
+  --dv-ghost-a: rgba(201, 205, 209, 0.4);
+  --dv-ghost-b: rgba(154, 160, 160, 0.18);
+}
+
+/* --state: saturday — THE NIGHT. Cyan is structure, magenta is emphasis. */
+html[data-site='delayvector'][data-dv-state='saturday'] {
+  --bg: #05070a;
+  --bg-elev: #0a0f16;
+  --bg-elev2: #101826;
+  --surface: #14202f;
+  --text: #f2f0eb;
+  --text-muted: #9fb3c6;
+  --text-dim: #5d7080;
+  --accent: #29c5ff;
+  --accent-hover: #5ad4ff;
+  --accent-light: #a8e6ff;
+  --accent-contrast: #05070a;
+  --border: #13212f;
+  --border-light: #233a4f;
+  --player-bg: #04070b;
+
+  --dv-ghost-a: rgba(41, 197, 255, 0.4);
+  --dv-ghost-b: rgba(255, 45, 120, 0.22);
+}
+
+/* The whole page shifts exposure with the dial: Monday drains, Saturday burns. */
+html[data-site='delayvector'][data-dv-state='monday'] .dv-home img {
+  filter: saturate(0.82) contrast(1.03);
+}
+
+html[data-site='delayvector'][data-dv-state='saturday'] .dv-home img {
+  filter: saturate(1.18) contrast(1.06);
+}
+
+/* --------------------------------------------------------------------------
+   Delay ghosts: headlines arrive as offset echo copies that converge.
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-ghost {
+  position: relative;
+}
+
+[data-site='delayvector'] .dv-ghost::before,
+[data-site='delayvector'] .dv-ghost::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+html[data-site='delayvector']:not([data-dv-flash='reduced']) .dv-ghost::before {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--dv-ghost-a);
+  animation: dv-ghost-echo-a var(--dv-t4) ease-out var(--dv-t16) both;
+}
+
+html[data-site='delayvector']:not([data-dv-flash='reduced']) .dv-ghost::after {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--dv-ghost-b);
+  animation: dv-ghost-echo-b calc(var(--dv-t4) + var(--dv-t8)) ease-out var(--dv-t8) both;
+}
+
+@keyframes dv-ghost-echo-a {
+  from {
+    opacity: 1;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dv-ghost-echo-b {
+  from {
+    opacity: 1;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Hero: mono dateline + the go-green LISTEN lamp (green means go, only here
+   and on the live window lamp).
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-dateline {
+  margin: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  color: var(--text-dim);
+}
+
+[data-site='delayvector'] .dv-listen-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.35rem;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--dv-ink);
+  background: var(--dv-go);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  transition: background var(--dv-t8) ease;
+}
+
+[data-site='delayvector'] .dv-listen-go:hover {
+  background: #54f289;
+}
+
+[data-site='delayvector'] .dv-listen-go-lamp {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 9999px;
+  background: var(--dv-ink);
+  box-shadow: 0 0 6px rgba(5, 7, 10, 0.55);
+}
+
+[data-site='delayvector'] .dv-section-kicker {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* --------------------------------------------------------------------------
+   TRANSMISSION PLAYER — the music section. Elevated plate so it reads as the
+   functional heart of the page, not another editorial block.
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-player {
+  border: 1px solid var(--border-light);
+  background: linear-gradient(160deg, var(--bg-elev2), var(--bg-elev));
+  padding: 1.25rem;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-player {
+    padding: 1.75rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   THE DIAL — bottom-right, always reachable, above the player bar.
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-dock {
+  position: fixed;
+  right: 12px;
+  bottom: 96px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+[data-site='delayvector'] .dv-dial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-light);
+  background: rgba(5, 7, 10, 0.72);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: border-color var(--dv-t16) ease;
+}
+
+[data-site='delayvector'] .dv-dial:hover {
+  border-color: var(--accent);
+}
+
+[data-site='delayvector'] .dv-dial:focus-visible,
+[data-site='delayvector'] .dv-flash-toggle:focus-visible,
+[data-site='delayvector'] .dv-signal-skip:focus-visible,
+[data-site='delayvector'] .dv-window-button:focus-visible,
+[data-site='delayvector'] .dv-door-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-site='delayvector'] .dv-dial-globe {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-light);
+  background: conic-gradient(from 200deg, var(--dv-concrete), var(--dv-tarmac) 55%, var(--dv-concrete));
+  transition: transform var(--dv-t4) cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+[data-site='delayvector'] .dv-dial[data-state='saturday'] .dv-dial-globe {
+  background: conic-gradient(from 20deg, var(--dv-cyan), var(--dv-magenta) 55%, var(--dv-cyan));
+  transform: rotate(180deg);
+}
+
+[data-site='delayvector'] .dv-dial-lamp {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 9999px;
+  background: var(--dv-bone);
+}
+
+[data-site='delayvector'] .dv-dial-label {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+[data-site='delayvector'] .dv-flash-toggle {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--border-light);
+  background: rgba(5, 7, 10, 0.72);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--dv-t16) ease, border-color var(--dv-t16) ease;
+}
+
+[data-site='delayvector'] .dv-flash-toggle:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+[data-site='delayvector'] .dv-flash-toggle[aria-pressed='true'] {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* --------------------------------------------------------------------------
+   SIGNAL LOCK — first-visit preloader. Lamp pulses at 2.9Hz (174bpm ÷ 60),
+   deliberately under the 3–55Hz photosensitivity band. Never rendered for
+   reduced-motion / reduce-flash users (see the component).
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-signal-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  background: var(--dv-ink);
+}
+
+[data-site='delayvector'] .dv-signal-lamp {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--dv-go);
+  box-shadow: 0 0 18px rgba(46, 224, 106, 0.8);
+  animation: dv-signal-pulse var(--dv-t4) ease-in-out infinite alternate;
+}
+
+@keyframes dv-signal-pulse {
+  from {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+[data-site='delayvector'] .dv-signal-text {
+  margin: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.34em;
+  color: var(--dv-bone);
+}
+
+[data-site='delayvector'] .dv-signal-skip {
+  margin-top: 0.5rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--dv-tarmac);
+  background: transparent;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--dv-concrete);
+  cursor: pointer;
+}
+
+[data-site='delayvector'] .dv-signal-skip:hover {
+  color: var(--dv-bone);
+  border-color: var(--dv-concrete);
+}
+
+/* --------------------------------------------------------------------------
+   THE BLOCK — discography as a tower façade. The <ul> grid is the elevation;
+   lit windows are buttons (released tracks), dark windows are presentation.
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-block-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+  border: 1px solid var(--border-light);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 46px, rgba(242, 240, 235, 0.03) 46px 47px),
+    linear-gradient(180deg, #181a1c, #101214);
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-block-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+[data-site='delayvector'] .dv-window {
+  aspect-ratio: 5 / 6;
+}
+
+[data-site='delayvector'] .dv-window-frame,
+[data-site='delayvector'] .dv-window-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #2b2e30;
+  box-shadow: inset 0 0 0 3px #141618;
+}
+
+[data-site='delayvector'] .dv-window-dark .dv-window-frame {
+  background: linear-gradient(180deg, #0a0c0d, #070809);
+}
+
+[data-site='delayvector'] .dv-window-button {
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+  /* Warm sodium glow behind the curtain. */
+  background: linear-gradient(180deg, #4a3a22 0%, #33270f 55%, #241b0a 100%);
+  transition: filter var(--dv-t8) ease, box-shadow var(--dv-t8) ease;
+}
+
+/* Saturday: the block goes cold — cyan light leaks from the stairwell. */
+html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button {
+  background: linear-gradient(180deg, #16303e 0%, #0e2230 55%, #091722 100%);
+}
+
+[data-site='delayvector'] .dv-window-button:hover,
+[data-site='delayvector'] .dv-window-button:focus-visible {
+  filter: brightness(1.35);
+  box-shadow: inset 0 0 0 3px #141618, 0 0 14px rgba(255, 190, 92, 0.25);
+}
+
+html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:hover,
+html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:focus-visible {
+  box-shadow: inset 0 0 0 3px #10161c, 0 0 14px rgba(41, 197, 255, 0.3);
+}
+
+[data-site='delayvector'] .dv-window-lamp {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: rgba(242, 240, 235, 0.35);
+}
+
+/* The flat currently playing gets the green lamp — go-green means live. */
+[data-site='delayvector'] .dv-window-lamp-live {
+  background: var(--dv-go);
+  box-shadow: 0 0 8px rgba(46, 224, 106, 0.85);
+}
+
+[data-site='delayvector'] .dv-block-rail {
+  margin: 0.6rem 0 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  color: var(--text-muted);
+  min-height: 1.2em;
+}
+
+/* --------------------------------------------------------------------------
+   THE FIRM — members as landing doors.
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-firm {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-firm {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+[data-site='delayvector'] .dv-door {
+  border: 1px solid var(--border-light);
+  background: var(--bg-elev);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+}
+
+[data-site='delayvector'] .dv-door-button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.8rem;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+[data-site='delayvector'] .dv-door-slab {
+  position: relative;
+  display: block;
+  height: 120px;
+  border: 1px solid #2b2e30;
+  background: linear-gradient(180deg, #1d1f21, #141618);
+  transition: border-color var(--dv-t8) ease;
+}
+
+[data-site='delayvector'] .dv-door[data-open='true'] .dv-door-slab {
+  border-color: var(--accent);
+}
+
+[data-site='delayvector'] .dv-door-number {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  color: var(--dv-concrete);
+}
+
+[data-site='delayvector'] .dv-door-peephole {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 9999px;
+  border: 2px solid #3a3e3e;
+  background: #0a0c0d;
+  transition: box-shadow var(--dv-t8) ease;
+}
+
+[data-site='delayvector'] .dv-door[data-open='true'] .dv-door-peephole {
+  box-shadow: 0 0 10px rgba(255, 190, 92, 0.5);
+  border-color: var(--accent);
+}
+
+/* JD's door: spyhole only — the peephole never lights, even open. */
+[data-site='delayvector'] .dv-door[data-door='jd'][data-open='true'] .dv-door-peephole {
+  box-shadow: none;
+  border-color: #3a3e3e;
+}
+
+[data-site='delayvector'] .dv-door-action {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+[data-site='delayvector'] .dv-door-panel {
+  padding: 0 0.8rem 0.8rem;
+}
+
+[data-site='delayvector'] .dv-door-figure {
+  margin: 0;
+}
+
+[data-site='delayvector'] .dv-door-figure img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border: 1px solid var(--border-light);
+}
+
+/* Rocky stays monochrome — he belongs to the estate imagery. */
+[data-site='delayvector'] .dv-door[data-door='rocky'] .dv-door-figure img {
+  filter: grayscale(1) contrast(1.08) !important;
+}
+
+[data-site='delayvector'] .dv-door-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-top: 0.6rem;
+}
+
+[data-site='delayvector'] .dv-door-names {
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-light);
+}
+
+[data-site='delayvector'] .dv-door-epithet {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+}
+
+[data-site='delayvector'] .dv-door-signal {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--text-dim);
+}
+
+/* --------------------------------------------------------------------------
+   RENT IS THE SENTENCE — no neon. Bone/concrete only; the column narrows as
+   the panels descend (720 → 560 → 420), like the room closing in.
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-rent {
+  border-top: 1px solid var(--dv-tarmac);
+  border-bottom: 1px solid var(--dv-tarmac);
+  background: var(--dv-ink);
+  padding: 2.5rem 0.75rem;
+}
+
+[data-site='delayvector'] .dv-rent-kicker {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--dv-concrete);
+}
+
+[data-site='delayvector'] .dv-rent-title {
+  margin: 0 0 1.75rem;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: clamp(1.5rem, 4.5vw, 2.4rem);
+  color: var(--dv-bone);
+}
+
+[data-site='delayvector'] .dv-rent-panels {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+[data-site='delayvector'] .dv-rent-panel {
+  margin: 0;
+  width: 100%;
+  border: 1px solid var(--dv-tarmac);
+  background: #0a0c0d;
+}
+
+[data-site='delayvector'] .dv-rent-panel:nth-child(1) {
+  max-width: 720px;
+}
+
+[data-site='delayvector'] .dv-rent-panel:nth-child(2) {
+  max-width: 560px;
+}
+
+[data-site='delayvector'] .dv-rent-panel:nth-child(3) {
+  max-width: 420px;
+}
+
+[data-site='delayvector'] .dv-rent-panel img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  /* Documentary grade: no colour signal survives this section. */
+  filter: grayscale(1) contrast(1.06) brightness(0.92) !important;
+}
+
+[data-site='delayvector'] .dv-rent-panel figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.8rem 0.9rem 1rem;
+}
+
+[data-site='delayvector'] .dv-rent-line {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--dv-overcast);
+}
+
+[data-site='delayvector'] .dv-rent-meter {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.26em;
+  color: var(--dv-concrete);
+}
+
+/* --------------------------------------------------------------------------
+   SATURDAY — full-bleed release. No overlay copy on the image itself.
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-saturday-figure {
+  margin: 0;
+  margin-inline: calc(50% - 50vw);
+  border-block: 1px solid var(--border-light);
+}
+
+[data-site='delayvector'] .dv-saturday-figure img {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  object-fit: cover;
+}
+
+[data-site='delayvector'] .dv-saturday-caption {
+  margin: 0.8rem 0 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   COMEDOWN — the neon drains out; back to dawn.
+   ------------------------------------------------------------------------ */
+[data-site='delayvector'] .dv-comedown {
+  border: 1px solid var(--dv-tarmac);
+  padding: 2.5rem 1.25rem;
+  background-image: linear-gradient(rgba(5, 7, 10, 0.82), rgba(5, 7, 10, 0.68)),
+    url('/brand/delayvector/strip-estate.webp');
+  background-size: auto, cover;
+  background-position: 0 0, center;
+  filter: none;
+}
+
+@media (min-width: 640px) {
+  [data-site='delayvector'] .dv-comedown {
+    padding: 3.5rem 2rem;
+  }
+}
+
+[data-site='delayvector'] .dv-comedown-title {
+  margin: 0 0 0.9rem;
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: clamp(1.4rem, 4vw, 2.2rem);
+  color: var(--dv-overcast);
+}
+
+[data-site='delayvector'] .dv-comedown-note {
+  margin: 0;
+  max-width: 46ch;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  line-height: 1.7;
+  color: var(--dv-bone);
+}
+
+[data-site='delayvector'] .dv-comedown-hint {
+  margin: 0.9rem 0 0;
+  max-width: 52ch;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Duty of care: reduced motion and the reduce-flashing control remove the
+   theatre (ghosts, pulses, streaks) but keep the content.
+   ------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  [data-site='delayvector'] .dv-ghost::before,
+  [data-site='delayvector'] .dv-ghost::after {
+    display: none;
+  }
+
+  [data-site='delayvector'] .dv-signal-lamp {
+    animation: none;
+  }
+
+  [data-site='delayvector'] .dv-dial-globe,
+  [data-site='delayvector'] .dv-window-button,
+  [data-site='delayvector'] .dv-door-slab,
+  [data-site='delayvector'] .dv-door-peephole {
+    transition: none;
+  }
+
+  /* The narrowing column stays fixed width. */
+  [data-site='delayvector'] .dv-rent-panel {
+    max-width: 720px;
+  }
+}
+
+html[data-site='delayvector'][data-dv-flash='reduced'] .dv-ghost::before,
+html[data-site='delayvector'][data-dv-flash='reduced'] .dv-ghost::after,
+html[data-site='delayvector'][data-dv-flash='reduced'] .dv-signal-lamp {
+  animation: none;
+}

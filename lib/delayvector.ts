@@ -86,3 +86,159 @@ export const DELAY_VECTOR_LISTEN = {
 export function delayVectorAssetPaths(): string[] {
   return DELAY_VECTOR_MEMBERS.map((m) => m.image);
 }
+
+/* --------------------------------------------------------------------------
+ * "One streak, two nights" — the dial, the block, the player, and the
+ * editorial sections of the new Delay Vector homepage. Copy stays
+ * atmospheric; nothing here states biographical or discography facts beyond
+ * what the catalogue data itself provides.
+ * ------------------------------------------------------------------------ */
+
+/** The dial: the persistent Monday↔Saturday control. */
+export const DELAY_VECTOR_DIAL = {
+  label: 'The dial',
+  hint: 'Drag the night between Monday and Saturday.',
+  monday: 'Monday',
+  saturday: 'Saturday',
+  mondayCaption: 'The estate. Overcast. Sober signal.',
+  saturdayCaption: 'The night. Lasers through smoke.',
+  reduceFlash: 'Reduce flashing',
+  reduceFlashHint: 'Stops pulsing and streak animation across the site.',
+} as const;
+
+/** Hero copy for the new landing page. No coordinates: the city stays unnamed. */
+export const DELAY_VECTOR_NIGHT_HERO = {
+  kicker: 'Delay Vector — one streak, two nights',
+  title: 'Signal from the Midlands',
+  tagline: 'A delay is a signal that repeats and decays. A vector is that signal given a direction.',
+  dateline: 'THE MIDLANDS, UK · 174 BPM · TRANSMITTING AFTER DARK',
+  listenCta: 'Listen',
+} as const;
+
+/** The prominent homepage music section. Required to be obvious, not cryptic. */
+export const DELAY_VECTOR_PLAYER = {
+  kicker: 'Open channel',
+  title: 'Transmission player',
+  intro:
+    'Every released transmission, playable right here. Press play and the queue carries you through the rest of the signal log.',
+  playAllLabel: 'Play the full transmission',
+  browseCta: 'Open the full listening room',
+  emptyTitle: 'The signal is silent — for now.',
+  emptyHint:
+    'No transmissions on this frequency yet. When the first one lands, this is where it breaks the static.',
+} as const;
+
+/** The block: discography as a tower façade. Lit windows are released tracks. */
+export const DELAY_VECTOR_BLOCK = {
+  kicker: 'Discography',
+  title: 'The block',
+  intro:
+    'Every lit window is a released transmission. The dark ones are still being written. Press a lit window and it plays.',
+  idleCaption: 'HOVER A LIT WINDOW · PRESS TO PLAY',
+  unreleasedLabel: 'Unreleased flat — nothing transmitted yet',
+} as const;
+
+/** Fake catalogue number in the documentary mono voice (DV—004 style). */
+export function delayVectorCatalogueNo(index: number): string {
+  return `DV—${String(index + 1).padStart(3, '0')}`;
+}
+
+export type DelayVectorBlockWindow<T> =
+  | { kind: 'track'; key: string; index: number; track: T; catalogueNo: string }
+  | { kind: 'dark'; key: string };
+
+/**
+ * Build the façade grid: one window per track, padded with dark "unreleased"
+ * windows so the elevation always reads as a complete block (a whole number of
+ * four-window floors, at least `minWindows`). Pure and testable.
+ */
+export function buildBlockWindows<T extends { id: string }>(
+  tracks: readonly T[],
+  minWindows = 12,
+  columns = 4,
+): DelayVectorBlockWindow<T>[] {
+  const floor = Math.max(1, columns);
+  const target = Math.max(minWindows, Math.ceil(tracks.length / floor) * floor || floor);
+  const windows: DelayVectorBlockWindow<T>[] = [];
+  for (let i = 0; i < target; i += 1) {
+    const track = tracks[i];
+    if (track) {
+      windows.push({
+        kind: 'track',
+        key: `track-${track.id}`,
+        index: i,
+        track,
+        catalogueNo: delayVectorCatalogueNo(i),
+      });
+    } else {
+      windows.push({ kind: 'dark', key: `dark-${i}` });
+    }
+  }
+  return windows;
+}
+
+/** The firm: members as landing doors. JD's door never resolves beyond the silhouette. */
+export const DELAY_VECTOR_FIRM = {
+  kicker: 'The firm',
+  title: 'Meet them on the landing',
+  intro: 'Five names, three doors. You meet them the way you would on the landing — through a gap, on their terms.',
+  doorNumbers: ['01', '02', '03'] as const,
+  openLabel: 'Open the door',
+  closeLabel: 'Close the door',
+};
+
+/**
+ * Rent Is The Sentence — the heavy, no-neon centre. Panels narrow as the
+ * section descends (CSS handles the squeeze); each panel is one bundled image
+ * and one mono line, with a prepay-meter readout counting down to zero.
+ */
+export const DELAY_VECTOR_RENT = {
+  kicker: 'No neon past this point',
+  title: 'Rent is the sentence',
+  panels: [
+    {
+      image: '/brand/delayvector/strip-estate.webp',
+      alt: 'Storm clouds over estate tower blocks, black and white',
+      line: 'The tower keeps the weather off you and everything else in.',
+      meter: '£8.42',
+    },
+    {
+      image: '/brand/delayvector/strip-pirate.webp',
+      alt: 'Hooded crowd in the rain on a city estate street at night',
+      line: 'The meter does not care what day it is.',
+      meter: '£3.17',
+    },
+    {
+      image: '/brand/delayvector/member-rocky.webp',
+      alt: 'Hooded figure standing in the rain on a city street at night',
+      line: 'Every month the room gets smaller and the number gets bigger.',
+      meter: '£0.00',
+    },
+  ],
+} as const;
+
+/** Saturday: the release after the black. Full-bleed rave image, no overlay copy. */
+export const DELAY_VECTOR_SATURDAY = {
+  kicker: 'The release',
+  title: 'Saturday',
+  image: '/brand/delayvector/strip-rave.webp',
+  alt: 'Crowd silhouettes under cyan lasers in an underground rave tunnel',
+  caption: 'The week was the delay. This is the signal.',
+} as const;
+
+/** Comedown: the site has to come down or it is a lie. */
+export const DELAY_VECTOR_COMEDOWN = {
+  kicker: 'Comedown',
+  title: 'The signal comes down.',
+  note: "LEAVE YOUR NUMBER. WE'LL TEXT YOU WHEN THERE'S A DATE.",
+  hint: 'No forms, no feeds. The channel stays open — when there is a date, it lands here first.',
+  cta: 'Back to the listening room',
+} as const;
+
+/** Every additional bundled asset the new sections reference (tested for presence). */
+export function delayVectorSectionAssetPaths(): string[] {
+  return [
+    ...DELAY_VECTOR_RENT.panels.map((p) => p.image),
+    DELAY_VECTOR_SATURDAY.image,
+  ];
+}

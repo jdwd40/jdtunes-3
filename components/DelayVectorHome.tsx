@@ -2,18 +2,32 @@ import Link from 'next/link';
 import type { BrowseAlbum, HomepageData } from '@/lib/catalogue';
 import { toQueueTrack } from '@/lib/catalogue';
 import {
-  DELAY_VECTOR_HERO,
+  DELAY_VECTOR_BLOCK,
+  DELAY_VECTOR_COMEDOWN,
+  DELAY_VECTOR_FIRM,
   DELAY_VECTOR_MANIFESTO,
-  DELAY_VECTOR_MEMBERS,
+  DELAY_VECTOR_NIGHT_HERO,
+  DELAY_VECTOR_PLAYER,
+  DELAY_VECTOR_RENT,
+  DELAY_VECTOR_SATURDAY,
 } from '@/lib/delayvector';
 import type { TrackWithArtists } from '@/lib/types';
-import { TrackCard } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
+import { PlayAllButton } from '@/components/TrackActions';
+import { DelayVectorBlock } from '@/components/DelayVectorBlock';
+import { DelayVectorFirm } from '@/components/DelayVectorFirm';
 
 /**
- * Delay Vector band landing page — rendered by app/page.tsx only when the
- * active site slug is `delayvector`. All styling hooks are scoped under
- * [data-site='delayvector'] in globals.css, so Freqdom and K-LUV are untouched.
+ * Delay Vector band landing page — "one streak, two nights". Rendered by
+ * app/page.tsx only when the active site slug is `delayvector`. All styling
+ * hooks are scoped under [data-site='delayvector'] in globals.css, so Freqdom
+ * and K-LUV are untouched.
+ *
+ * Architecture (top → bottom): signal hero → TRANSMISSION PLAYER (the music
+ * section, real catalogue data) → manifesto → THE BLOCK (discography as a
+ * tower façade) → THE FIRM (members as landing doors) → RENT IS THE SENTENCE
+ * (no neon) → SATURDAY (full-bleed release) → COMEDOWN. The Monday/Saturday
+ * dial and the first-visit signal lock live in the root layout.
  */
 export function DelayVectorHome({
   features,
@@ -24,23 +38,29 @@ export function DelayVectorHome({
   latest: TrackWithArtists[];
 }) {
   const featuredTracks = features.tracks.map(toQueueTrack);
-  const latestTracks = latest.map(toQueueTrack).slice(0, 5);
-  const isSilent = featuredTracks.length === 0 && latestTracks.length === 0;
+  const latestTracks = latest.map(toQueueTrack);
+  // The transmission player leads with featured transmissions; without any it
+  // falls back to the raw signal log so the section still plays music.
+  const playerTracks = featuredTracks.length > 0 ? featuredTracks : latestTracks;
 
   return (
     <div className="dv-home space-y-12">
-      {/* Editorial hero: copy over the verified DJ scene photo (CSS layer stack). */}
-      <section className="home-hero dv-hero px-5 py-10 sm:px-8 sm:py-14">
+      {/* HERO — signal from the Midlands. Ghost-layered headline, mono dateline. */}
+      <section className="home-hero dv-hero dv-night-hero px-5 py-10 sm:px-8 sm:py-14" aria-labelledby="dv-hero-title">
         <p className="home-hero-kicker mb-3 text-xs font-medium uppercase tracking-[0.2em] text-[var(--accent)]">
-          {DELAY_VECTOR_HERO.kicker}
+          {DELAY_VECTOR_NIGHT_HERO.kicker}
         </p>
-        <h1 className="home-hero-title">{DELAY_VECTOR_HERO.title}</h1>
+        <h1 id="dv-hero-title" className="home-hero-title dv-ghost" data-text={DELAY_VECTOR_NIGHT_HERO.title}>
+          {DELAY_VECTOR_NIGHT_HERO.title}
+        </h1>
         <p className="home-hero-subtitle mt-3 max-w-md text-sm text-[var(--text-muted)]">
-          {DELAY_VECTOR_HERO.tagline}
+          {DELAY_VECTOR_NIGHT_HERO.tagline}
         </p>
+        <p className="dv-dateline mt-4">{DELAY_VECTOR_NIGHT_HERO.dateline}</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Link href="/listen" className="btn btn-primary dv-cta">
-            Enter the transmission
+          <Link href="/listen" className="dv-listen-go">
+            <span className="dv-listen-go-lamp" aria-hidden="true" />
+            {DELAY_VECTOR_NIGHT_HERO.listenCta}
           </Link>
           <Link href="/search" className="btn btn-secondary dv-cta-ghost">
             Search the archive
@@ -48,127 +68,123 @@ export function DelayVectorHome({
         </div>
       </section>
 
-      {/* Cryptic manifesto — suggestive, never explanatory. */}
+      {/* TRANSMISSION PLAYER — the required music section: obvious, playable,
+          real catalogue data, with an honest empty state. */}
+      <section className="dv-player" aria-labelledby="dv-player-heading">
+        <p className="dv-section-kicker">{'//'} {DELAY_VECTOR_PLAYER.kicker}</p>
+        <div className="section-heading mb-1 flex items-baseline gap-2">
+          <h2 id="dv-player-heading" className="text-lg font-semibold tracking-tight">
+            {DELAY_VECTOR_PLAYER.title}
+          </h2>
+        </div>
+        {playerTracks.length === 0 ? (
+          <div className="dv-empty" aria-label="No transmissions yet">
+            <div className="dv-empty-inner">
+              <p className="dv-empty-title">{DELAY_VECTOR_PLAYER.emptyTitle}</p>
+              <p className="dv-empty-hint">{DELAY_VECTOR_PLAYER.emptyHint}</p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className="mb-4 max-w-lg text-sm text-[var(--text-muted)]">{DELAY_VECTOR_PLAYER.intro}</p>
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <PlayAllButton tracks={playerTracks} label={DELAY_VECTOR_PLAYER.playAllLabel} />
+              <Link href="/listen" className="btn btn-secondary dv-cta-ghost">
+                {DELAY_VECTOR_PLAYER.browseCta}
+              </Link>
+            </div>
+            <TrackList tracks={playerTracks} />
+          </>
+        )}
+      </section>
+
+      {/* Manifesto — cryptic editorial interlude. */}
       <section aria-label="Manifesto" className="dv-manifesto">
         {DELAY_VECTOR_MANIFESTO.map((line) => (
           <p key={line}>{line}</p>
         ))}
       </section>
 
-      <DelayVectorVisualStrip />
+      {/* THE BLOCK — discography as a tower façade (client: plays tracks). */}
+      {latestTracks.length > 0 && (
+        <section aria-labelledby="dv-block-heading">
+          <p className="dv-section-kicker">{'//'} {DELAY_VECTOR_BLOCK.kicker}</p>
+          <div className="section-heading mb-1 flex items-baseline gap-2">
+            <h2 id="dv-block-heading" className="text-lg font-semibold tracking-tight">
+              {DELAY_VECTOR_BLOCK.title}
+            </h2>
+          </div>
+          <p className="mb-4 max-w-lg text-sm text-[var(--text-muted)]">{DELAY_VECTOR_BLOCK.intro}</p>
+          <DelayVectorBlock tracks={latestTracks} />
+        </section>
+      )}
 
-      {/* The people behind the signal — only the supplied identities. */}
-      <section aria-labelledby="dv-members-heading">
+      {/* THE FIRM — members as landing doors (client: aria-expanded doors). */}
+      <section aria-labelledby="dv-firm-heading">
+        <p className="dv-section-kicker">{'//'} {DELAY_VECTOR_FIRM.kicker}</p>
         <div className="section-heading mb-1 flex items-baseline gap-2">
-          <h2 id="dv-members-heading" className="text-lg font-semibold tracking-tight">
-            The people behind the signal
+          <h2 id="dv-firm-heading" className="text-lg font-semibold tracking-tight">
+            {DELAY_VECTOR_FIRM.title}
           </h2>
         </div>
-        <p className="dv-members-intro mb-4 text-sm text-[var(--text-dim)]">
-          Names travel further than faces.
-        </p>
-        <div className="dv-members">
-          {DELAY_VECTOR_MEMBERS.map((member) => (
-            <figure key={member.key} className="dv-member-card">
-              <div className="dv-member-image">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={member.image} alt={member.alt} width={640} height={800} loading="lazy" decoding="async" />
-              </div>
-              <figcaption className="dv-member-caption">
-                <span className="dv-member-names">{member.names.join(' · ')}</span>
-                <span className="dv-member-epithet">{member.epithet}</span>
-                <span className="dv-member-signal">{member.signal}</span>
+        <p className="mb-4 max-w-lg text-sm text-[var(--text-muted)]">{DELAY_VECTOR_FIRM.intro}</p>
+        <DelayVectorFirm />
+      </section>
+
+      {/* RENT IS THE SENTENCE — the heavy centre. No neon in this section. */}
+      <section className="dv-rent" aria-labelledby="dv-rent-heading">
+        <p className="dv-rent-kicker">{'//'} {DELAY_VECTOR_RENT.kicker}</p>
+        <h2 id="dv-rent-heading" className="dv-rent-title">
+          {DELAY_VECTOR_RENT.title}
+        </h2>
+        <div className="dv-rent-panels">
+          {DELAY_VECTOR_RENT.panels.map((panel) => (
+            <figure key={panel.image} className="dv-rent-panel">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={panel.image} alt={panel.alt} width={960} height={538} loading="lazy" decoding="async" />
+              <figcaption>
+                <span className="dv-rent-line">{panel.line}</span>
+                <span className="dv-rent-meter">METER {panel.meter}</span>
               </figcaption>
             </figure>
           ))}
         </div>
       </section>
 
-      {/* Route into listening: teaser of the catalogue, then a hard CTA. */}
-      {featuredTracks.length > 0 && (
-        <section aria-labelledby="dv-featured-heading">
-          <div className="section-heading mb-4 flex items-baseline gap-2">
-            <h2 id="dv-featured-heading" className="text-lg font-semibold tracking-tight">
-              Featured transmissions
-            </h2>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {featuredTracks.map((t, i) => (
-              <TrackCard key={t.id} track={t} list={featuredTracks} index={i} />
-            ))}
-          </div>
-        </section>
-      )}
+      {/* SATURDAY — the release. Full-bleed, no overlay copy on the image. */}
+      <section className="dv-saturday" aria-labelledby="dv-saturday-heading">
+        <p className="dv-section-kicker">{'//'} {DELAY_VECTOR_SATURDAY.kicker}</p>
+        <div className="section-heading mb-4 flex items-baseline gap-2">
+          <h2 id="dv-saturday-heading" className="text-lg font-semibold tracking-tight">
+            {DELAY_VECTOR_SATURDAY.title}
+          </h2>
+        </div>
+        <figure className="dv-saturday-figure">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={DELAY_VECTOR_SATURDAY.image}
+            alt={DELAY_VECTOR_SATURDAY.alt}
+            width={1600}
+            height={900}
+            loading="lazy"
+            decoding="async"
+          />
+        </figure>
+        <p className="dv-saturday-caption">{DELAY_VECTOR_SATURDAY.caption}</p>
+      </section>
 
-      {latestTracks.length > 0 && (
-        <section aria-labelledby="dv-latest-heading">
-          <div className="section-heading mb-4 flex items-baseline gap-2">
-            <h2 id="dv-latest-heading" className="text-lg font-semibold tracking-tight">
-              Latest from the signal log
-            </h2>
-          </div>
-          <TrackList tracks={latestTracks} />
-        </section>
-      )}
-
-      {isSilent && (
-        <section className="dv-empty" aria-label="No transmissions yet">
-          <div className="dv-empty-inner">
-            <p className="dv-empty-title">The signal is silent — for now.</p>
-            <p className="dv-empty-hint">
-              The first transmission is still on its way up from the basement. When it lands, it
-              lands here.
-            </p>
-          </div>
-        </section>
-      )}
-
-      <section className="dv-listen-cta" aria-label="Listen to Delay Vector">
-        <p className="dv-listen-cta-kicker">{'//'} Open channel</p>
-        <p className="dv-listen-cta-title">Everything we have transmitted lives behind one door.</p>
-        <Link href="/listen" className="btn btn-primary dv-cta">
-          Listen to Delay Vector
+      {/* COMEDOWN — the site has to come down or it is a lie. */}
+      <section className="dv-comedown" aria-labelledby="dv-comedown-heading">
+        <p className="dv-section-kicker">{'//'} {DELAY_VECTOR_COMEDOWN.kicker}</p>
+        <h2 id="dv-comedown-heading" className="dv-comedown-title">
+          {DELAY_VECTOR_COMEDOWN.title}
+        </h2>
+        <p className="dv-comedown-note">{DELAY_VECTOR_COMEDOWN.note}</p>
+        <p className="dv-comedown-hint">{DELAY_VECTOR_COMEDOWN.hint}</p>
+        <Link href="/listen" className="btn btn-secondary dv-cta-ghost mt-4 inline-flex">
+          {DELAY_VECTOR_COMEDOWN.cta}
         </Link>
       </section>
     </div>
-  );
-}
-
-/**
- * Editorial strip of verified Delay Vector scene photography. Local bundled
- * WebP derivatives (see `public/brand/delayvector/`, optimised from the
- * supplied rasters in `source/`); styled only under [data-site='delayvector'].
- */
-const DELAY_VECTOR_STRIP = [
-  {
-    src: '/brand/delayvector/strip-rave.webp',
-    alt: 'Crowd silhouettes under cyan lasers in an underground rave tunnel',
-    caption: 'Tunnel signal',
-  },
-  {
-    src: '/brand/delayvector/strip-pirate.webp',
-    alt: 'Hooded crowd in the rain on a city estate street at night',
-    caption: 'Pirate radio',
-  },
-  {
-    src: '/brand/delayvector/strip-estate.webp',
-    alt: 'Storm clouds over estate tower blocks, black and white',
-    caption: 'Estate clouds',
-  },
-] as const;
-
-function DelayVectorVisualStrip() {
-  return (
-    <section aria-label="Delay Vector scene photography">
-      <div className="dv-visual-strip">
-        {DELAY_VECTOR_STRIP.map((shot) => (
-          <figure key={shot.src} className="dv-visual-card">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={shot.src} alt={shot.alt} width={960} height={538} loading="lazy" decoding="async" />
-            <figcaption>{shot.caption}</figcaption>
-          </figure>
-        ))}
-      </div>
-    </section>
   );
 }

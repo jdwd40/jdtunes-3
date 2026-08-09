@@ -7,6 +7,9 @@ import { PlayerProvider } from '@/components/player/PlayerProvider';
 import { PlayerBar } from '@/components/player/PlayerBar';
 import { getActiveSite } from '@/lib/site';
 import { getPublicImageUrl } from '@/lib/storage';
+import { dvPrePaintScript } from '@/lib/delayvector-state';
+import { DelayVectorDial } from '@/components/DelayVectorDial';
+import { DelayVectorSignalLock } from '@/components/DelayVectorSignalLock';
 import type { SiteThemeConfig } from '@/lib/types';
 
 const geistSans = Geist({
@@ -77,10 +80,17 @@ export default async function RootLayout({
     >
       <body className="flex min-h-full flex-col bg-[var(--bg)] text-[var(--text)]">
         {style && <style dangerouslySetInnerHTML={{ __html: style }} />}
+        {site.slug === 'delayvector' && (
+          // Restore the dial/flash state before first paint so the skin never
+          // flashes the wrong side of the night. Delay Vector only.
+          <script dangerouslySetInnerHTML={{ __html: dvPrePaintScript() }} />
+        )}
         <PlayerProvider>
           <Header />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-32 pt-6">{children}</main>
           <PlayerBar />
+          {site.slug === 'delayvector' && <DelayVectorDial />}
+          {site.slug === 'delayvector' && <DelayVectorSignalLock />}
           <Toaster position="top-center" richColors closeButton />
         </PlayerProvider>
       </body>
