@@ -123,6 +123,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const restoredRef = useRef(false);
   const lastCountedRef = useRef<string | null>(null);
   const errorCountRef = useRef(0);
+  // Src whose `ended` event has already been handled; reset on the next play.
+  const endedSrcRef = useRef<string | null>(null);
 
   // Hydrate from localStorage on mount (migrating legacy keys if needed).
   useEffect(() => {
@@ -231,6 +233,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const handlePlayEvent = useCallback(() => {
     setPlaying(true);
     errorCountRef.current = 0;
+    // A new playback cycle: allow the next `ended` for this src through again.
+    endedSrcRef.current = null;
     if (!current) return;
     // Audio starting pauses any active YouTube embed.
     window.dispatchEvent(new CustomEvent(AUDIO_PLAY_EVENT, { detail: { trackId: current.id } }));
@@ -276,6 +280,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const handleEnded = useCallback(() => {
+    // Some browsers/WebViews dispatch `ended` more than once for a single track
+    // end; act only on the first one so a duplicate can't skip a track.
+    const src = loadedSrcRef.current;
+    if (src && endedSrcRef.current === src) return;
+    endedSrcRef.current = src;
     if (repeatRef.current === 'one') {
       const audio = audioRef.current;
       if (audio) {
@@ -469,7 +478,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           ref={audioRef}
           preload="metadata"
           onPlay={handlePlayEvent}
-          onPause={() => setPlaying(false)}
+          onPause={(e) => {
+            // A track that finishes fires `pause` (with `ended` already true)
+            // just before `ended`. Treating that as a user pause would clear
+            // `playing` and stop the auto-advance from starting the next track.
+            if (e.currentTarget.ended) return;
+            setPlaying(false);
+          }}
           onEnded={handleEnded}
           onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}

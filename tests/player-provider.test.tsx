@@ -219,6 +219,39 @@ describe('ended', () => {
     });
     expect(state()).toMatchObject({ current: 'a1', index: 0 });
   });
+
+  it('keeps playing the next track when the browser fires pause before ended', () => {
+    const { audio } = renderPlayer();
+    act(() => player.playAll(album, 0));
+
+    // Per the HTML media spec a finished track fires `pause` with `ended`
+    // already true right before `ended`; that pause is not a user pause.
+    Object.defineProperty(audio, 'ended', { configurable: true, get: () => true });
+    act(() => {
+      audio.pause(); // element-level pause, as the browser does at track end
+      fireEvent.ended(audio);
+    });
+
+    expect(state()).toMatchObject({ current: 'a2', index: 1, playing: true });
+  });
+
+  it('ignores duplicate ended events for the same track end', () => {
+    const { audio } = renderPlayer();
+    act(() => player.playAll(album, 0));
+
+    // Two `ended` dispatches for one track end must advance exactly one track.
+    act(() => {
+      fireEvent.ended(audio);
+      fireEvent.ended(audio);
+    });
+    expect(state()).toMatchObject({ current: 'a2', index: 1, playing: true });
+
+    // A genuinely new track end (next src loaded) still advances normally.
+    act(() => {
+      fireEvent.ended(audio);
+    });
+    expect(state()).toMatchObject({ current: 'a3', index: 2, playing: true });
+  });
 });
 
 describe('transport controls', () => {
