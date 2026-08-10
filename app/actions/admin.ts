@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { requireAdmin, createInvitation, createProfile, setPassword, disableUser, enableUser } from '@/lib/auth';
 import { query, withTransaction } from '@/lib/db';
-import { deleteObject } from '@/lib/storage';
+import { deleteObject, safeObjectPath } from '@/lib/storage';
 import { slugify, uniqueSlug } from '@/lib/slug';
 import { ADMIN_SITE_COOKIE, getAdminSite, getSiteBySlug } from '@/lib/site';
 import type { ActionResult } from './social';
@@ -12,6 +12,39 @@ import type { ActionResult } from './social';
 export type { ActionResult };
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * An image path handed to a server action must name a real upload owned by the current
+ * site: traversal-free and bucket-prefixed (safeObjectPath), inside jdtunes-images, and
+ * under this site's own folder — uploads are stored as jdtunes-images/<site>/<uuid>.<ext>.
+ */
+function ownedImagePath(objectPath: string, siteSlug: string): string | null {
+  if (typeof objectPath !== 'string') return null;
+  const safe = safeObjectPath(objectPath);
+  if (!safe) return null;
+  const cleanSite = siteSlug.replace(/[^A-Za-z0-9-]/g, '_');
+  if (!safe.startsWith(`jdtunes-images/${cleanSite}/`)) return null;
+  return safe;
+}
+
+/**
+ * Delete an image object only when no row still references it. Used both for the replaced
+ * (old) object and for cleaning up a fresh upload whose association failed — this keeps a
+ * failed replacement from destroying artwork that is still in use elsewhere.
+ */
+async function deleteImageIfUnreferenced(objectPath: string): Promise<void> {
+  const refs = await query(
+    `SELECT 1 FROM (
+       SELECT image_path AS p FROM tracks
+       UNION ALL SELECT cover_path FROM albums
+       UNION ALL SELECT cover_path FROM playlists
+       UNION ALL SELECT image_path FROM artists
+     ) refs WHERE p = $1 LIMIT 1`,
+    [objectPath],
+  );
+  if (refs.rows.length === 0) await deleteObject(objectPath);
+}
 
 /** Switch the admin-selected site (httpOnly cookie); scopes every admin page/action below. */
 export async function setAdminSite(siteSlug: string): Promise<ActionResult> {
@@ -139,8 +172,15 @@ export async function deleteTrackAction(trackId: string): Promise<ActionResult> 
   return { ok: true };
 }
 
-// ---------- Artists ----------
+// ---------- Artwork replacement ----------
 
+/**
+ * Replace a track's cover with an already-uploaded image (via /api/admin/images).
+ * Ordering matters: the DB is pointed at the new object first; only then is the old
+ * object removed, and only if nothing else references it. If the association cannot be
+ * made (track missing, DB failure), the existing artwork is left untouched and the fresh
+ * upload is cleaned up so it does not linger as an orphan.
+ */
 export async function setTrackImageAction(trackId: string, imagePath: string): Promise<ActionResult> {
   try {
     await requireAdmin();
@@ -148,17 +188,62 @@ export async function setTrackImageAction(trackId: string, imagePath: string): P
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  const old = await query<{ image_path: string }>('SELECT image_path FROM tracks WHERE id=$1 AND site_id=$2', [trackId, site.id]);
-  if (!old.rows[0]) return { ok: false, error: 'Track not found.' };
-  await query('UPDATE tracks SET image_path=$2 WHERE id=$1', [trackId, imagePath]);
-  if (old.rows[0].image_path && old.rows[0].image_path !== imagePath) {
-    await deleteObject(old.rows[0].image_path);
+  if (!UUID_RE.test(trackId)) return { ok: false, error: 'Track not found.' };
+  const newPath = ownedImagePath(imagePath, site.slug);
+  if (!newPath) return { ok: false, error: 'Invalid image path.' };
+  const old = await query<{ image_path: string | null }>('SELECT image_path FROM tracks WHERE id=$1 AND site_id=$2', [trackId, site.id]);
+  if (!old.rows[0]) {
+    await deleteImageIfUnreferenced(newPath);
+    return { ok: false, error: 'Track not found.' };
   }
+  try {
+    await query('UPDATE tracks SET image_path=$2 WHERE id=$1', [trackId, newPath]);
+  } catch {
+    await deleteImageIfUnreferenced(newPath);
+    return { ok: false, error: 'Could not update the track cover. Please try again.' };
+  }
+  const oldPath = old.rows[0].image_path;
+  if (oldPath && oldPath !== newPath) await deleteImageIfUnreferenced(oldPath);
   revalidatePath(`/track/${trackId}`);
   revalidatePath('/admin/tracks');
   revalidatePath('/');
   return { ok: true };
 }
+
+/** Album-cover counterpart of setTrackImageAction — same ordering and cleanup guarantees. */
+export async function setAlbumImageAction(albumId: string, imagePath: string): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+  } catch {
+    return { ok: false, error: 'Admin only.' };
+  }
+  const site = await getAdminSite();
+  if (!UUID_RE.test(albumId)) return { ok: false, error: 'Album not found.' };
+  const newPath = ownedImagePath(imagePath, site.slug);
+  if (!newPath) return { ok: false, error: 'Invalid image path.' };
+  const old = await query<{ cover_path: string | null; slug: string }>(
+    'SELECT cover_path, slug FROM albums WHERE id=$1 AND site_id=$2',
+    [albumId, site.id],
+  );
+  if (!old.rows[0]) {
+    await deleteImageIfUnreferenced(newPath);
+    return { ok: false, error: 'Album not found.' };
+  }
+  try {
+    await query('UPDATE albums SET cover_path=$2 WHERE id=$1', [albumId, newPath]);
+  } catch {
+    await deleteImageIfUnreferenced(newPath);
+    return { ok: false, error: 'Could not update the album cover. Please try again.' };
+  }
+  const oldPath = old.rows[0].cover_path;
+  if (oldPath && oldPath !== newPath) await deleteImageIfUnreferenced(oldPath);
+  revalidatePath(`/album/${old.rows[0].slug}`);
+  revalidatePath('/admin/albums');
+  revalidatePath('/');
+  return { ok: true };
+}
+
+// ---------- Artists ----------
 
 export async function saveArtistAction(
   id: string | null,
@@ -209,8 +294,6 @@ export async function deleteArtistAction(id: string): Promise<ActionResult> {
 }
 
 // ---------- Collection membership ----------
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Normalise and validate an ordered track-ID list before a membership rewrite:
