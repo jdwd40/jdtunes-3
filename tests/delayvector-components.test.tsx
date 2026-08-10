@@ -72,39 +72,70 @@ afterEach(() => {
 });
 
 describe('DelayVectorBlock', () => {
-  it('lights one real button per track and keeps dark windows out of the tab order', () => {
-    const { getByRole, getAllByRole, container } = render(
+  it('renders one labelled row per track — no empty window slabs', () => {
+    const { getAllByRole, container } = render(
       <PlayerProvider>
         <DelayVectorBlock tracks={tracks} />
       </PlayerProvider>,
     );
     const buttons = getAllByRole('button');
     expect(buttons).toHaveLength(3);
-    expect(getByRole('button', { name: /Play Stairwell \(DV—001\)/ })).toBeTruthy();
-    // 12 windows total → 9 dark fillers, all presentational.
-    expect(container.querySelectorAll('.dv-window-dark[aria-hidden="true"]')).toHaveLength(9);
+    // Every row visibly carries catalogue number, title and duration — the
+    // section can never read as a grid of empty blocks.
+    const rows = container.querySelectorAll('.dv-block-row');
+    expect(rows).toHaveLength(3);
+    expect(rows[0].textContent).toContain('DV—001');
+    expect(rows[0].textContent).toContain('Stairwell');
+    expect(rows[0].textContent).toContain('2:17');
+    // No window-slab markup survives anywhere in the block.
+    expect(container.querySelector('.dv-window')).toBeNull();
+    expect(container.querySelector('.dv-window-dark')).toBeNull();
+    expect(container.querySelector('.dv-block-grid')).toBeNull();
   });
 
-  it('pressing a lit window queues the whole signal log from that track', () => {
+  it('shows the unwritten flats as one compact caption line, never placeholder slabs', () => {
+    const { getByText, container } = render(
+      <PlayerProvider>
+        <DelayVectorBlock tracks={tracks} />
+      </PlayerProvider>,
+    );
+    // 3 released of a 12-floor block → 9 flats still dark, as copy only.
+    expect(getByText('9 FLATS STILL DARK — NOTHING TRANSMITTED YET')).toBeTruthy();
+    expect(container.querySelectorAll('.dv-block-row')).toHaveLength(3);
+  });
+
+  it('uses the singular flat when exactly one is unwritten', () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => makeTrack(`t${i + 1}`, `Track ${i + 1}`));
+    const { getByText } = render(
+      <PlayerProvider>
+        <DelayVectorBlock tracks={eleven} />
+      </PlayerProvider>,
+    );
+    expect(getByText('1 FLAT STILL DARK — NOTHING TRANSMITTED YET')).toBeTruthy();
+  });
+
+  it('omits the caption once the block is fully lit', () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => makeTrack(`t${i + 1}`, `Track ${i + 1}`));
+    const { container } = render(
+      <PlayerProvider>
+        <DelayVectorBlock tracks={twelve} />
+      </PlayerProvider>,
+    );
+    expect(container.querySelector('.dv-block-unreleased')).toBeNull();
+    expect(container.querySelectorAll('.dv-block-row')).toHaveLength(12);
+  });
+
+  it('pressing a row queues the whole signal log from that track', () => {
     const { getByRole, container } = render(
       <PlayerProvider>
         <DelayVectorBlock tracks={tracks} />
       </PlayerProvider>,
     );
     fireEvent.click(getByRole('button', { name: /Play Key Meter \(DV—002\)/ }));
-    // The current window now carries the live green lamp.
-    expect(container.querySelector('.dv-window-lamp-live')).toBeTruthy();
+    // The current floor now carries the live green lamp.
+    expect(container.querySelector('.dv-block-lamp-live')).toBeTruthy();
+    expect(container.querySelector('.dv-block-row-current')).toBeTruthy();
     expect(getByRole('button', { name: /Pause Key Meter \(DV—002\)/ })).toBeTruthy();
-  });
-
-  it('shows the mono catalogue line on the balcony rail when a window is focused', () => {
-    const { getByRole, getByText } = render(
-      <PlayerProvider>
-        <DelayVectorBlock tracks={tracks} />
-      </PlayerProvider>,
-    );
-    fireEvent.focus(getByRole('button', { name: /Play Last Bus \(DV—003\)/ }));
-    expect(getByText(/DV—003 · LAST BUS · 2:17/)).toBeTruthy();
   });
 
   it('renders nothing when the catalogue is empty', () => {
@@ -184,6 +215,33 @@ describe('DelayVectorFirm', () => {
     expect(epithetsOf('sasha')).toBe('Main singer');
     expect(epithetsOf('stacey')).toBe('Main singer');
     expect(epithetsOf('libby')).toBe('Friend of the band');
+  });
+
+  it('loads every crew portrait eagerly so near-fold cards never paint blank', () => {
+    const { container } = render(<DelayVectorFirm />);
+    const imgs = container.querySelectorAll('img.dv-card-portrait');
+    expect(imgs).toHaveLength(5);
+    for (const img of imgs) {
+      expect(img.getAttribute('loading')).toBe('eager');
+      expect(img.getAttribute('alt')!.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('swaps to a labelled fallback — not a blank slab — only when a portrait genuinely fails', () => {
+    const { container } = render(<DelayVectorFirm />);
+    const sashaCard = container.querySelector(".dv-card[data-member='sasha']")!;
+    const img = sashaCard.querySelector('img.dv-card-portrait')!;
+    fireEvent.error(img);
+    // The failed <img> is replaced by a fallback that still identifies Sasha.
+    expect(sashaCard.querySelector('img.dv-card-portrait')).toBeNull();
+    const fallback = sashaCard.querySelector('.dv-card-fallback');
+    expect(fallback).toBeTruthy();
+    expect(fallback!.getAttribute('role')).toBe('img');
+    expect(fallback!.getAttribute('aria-label')).toContain('Sasha');
+    expect(fallback!.textContent).toContain('PORTRAIT OFFLINE');
+    // Other cards are untouched, and the card copy is still present.
+    expect(container.querySelectorAll('img.dv-card-portrait')).toHaveLength(4);
+    expect(sashaCard.textContent).toContain('Main singer');
   });
 
   it('makes every card a button with an explicit action and correct aria wiring', () => {

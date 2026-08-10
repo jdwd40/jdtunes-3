@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  buildBlockWindows,
+  buildBlockRows,
   delayVectorCatalogueNo,
+  delayVectorUnreleasedLine,
   DELAY_VECTOR_BLOCK,
   DELAY_VECTOR_COMEDOWN,
   DELAY_VECTOR_DIAL,
@@ -81,34 +82,36 @@ describe('catalogue numbers', () => {
   });
 });
 
-describe('buildBlockWindows', () => {
+describe('buildBlockRows', () => {
   const tracks = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i + 1}`, title: `Track ${i + 1}` }));
 
-  it('pads an empty catalogue to a complete dark block', () => {
-    const windows = buildBlockWindows([], 12);
-    expect(windows).toHaveLength(12);
-    expect(windows.every((w) => w.kind === 'dark')).toBe(true);
+  it('emits one labelled row per track, in order, with catalogue numbers', () => {
+    const { rows } = buildBlockRows(tracks(3), 12);
+    expect(rows).toHaveLength(3);
+    expect(rows.map((r) => r.catalogueNo)).toEqual(['DV—001', 'DV—002', 'DV—003']);
+    expect(rows.map((r) => r.track.id)).toEqual(['t1', 't2', 't3']);
+    expect(rows.map((r) => r.index)).toEqual([0, 1, 2]);
   });
 
-  it('lights one window per track, in order, with catalogue numbers', () => {
-    const windows = buildBlockWindows(tracks(3), 12);
-    expect(windows).toHaveLength(12);
-    const lit = windows.filter((w) => w.kind === 'track');
-    expect(lit).toHaveLength(3);
-    expect(lit.map((w) => (w.kind === 'track' ? w.catalogueNo : ''))).toEqual(['DV—001', 'DV—002', 'DV—003']);
-    expect(windows.slice(3).every((w) => w.kind === 'dark')).toBe(true);
-  });
-
-  it('grows in whole floors of the column count', () => {
-    const windows = buildBlockWindows(tracks(13), 12, 4);
-    expect(windows).toHaveLength(16); // 13 tracks → 4 floors of 4
-    expect(windows.filter((w) => w.kind === 'track')).toHaveLength(13);
-    expect(windows.filter((w) => w.kind === 'dark')).toHaveLength(3);
+  it('counts the unwritten flats against the block minimum — never pads with rows', () => {
+    expect(buildBlockRows([], 12)).toEqual({ rows: [], unreleased: 12 });
+    expect(buildBlockRows(tracks(3), 12).unreleased).toBe(9);
+    expect(buildBlockRows(tracks(11), 12).unreleased).toBe(1);
+    expect(buildBlockRows(tracks(12), 12).unreleased).toBe(0);
+    // A fuller catalogue than the façade minimum has nothing unwritten.
+    expect(buildBlockRows(tracks(16), 12).unreleased).toBe(0);
   });
 
   it('never emits duplicate keys', () => {
-    const windows = buildBlockWindows(tracks(9), 12);
-    const keys = windows.map((w) => w.key);
+    const { rows } = buildBlockRows(tracks(9), 12);
+    const keys = rows.map((r) => r.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('delayVectorUnreleasedLine', () => {
+  it('renders the compact caption copy with correct pluralisation', () => {
+    expect(delayVectorUnreleasedLine(1)).toBe('1 FLAT STILL DARK — NOTHING TRANSMITTED YET');
+    expect(delayVectorUnreleasedLine(9)).toBe('9 FLATS STILL DARK — NOTHING TRANSMITTED YET');
   });
 });

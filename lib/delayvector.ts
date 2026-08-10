@@ -145,53 +145,61 @@ export const DELAY_VECTOR_PLAYER = {
     'No transmissions on this frequency yet. When the first one lands, this is where it breaks the static.',
 } as const;
 
-/** The block: discography as a tower façade. Lit windows are released tracks. */
+/** The block: the discography as labelled transmission rows — one lit floor per track. */
 export const DELAY_VECTOR_BLOCK = {
   kicker: 'Discography',
   title: 'The block',
   intro:
-    'Every lit window is a released transmission. The dark ones are still being written. Press a lit window and it plays.',
-  idleCaption: 'HOVER A LIT WINDOW · PRESS TO PLAY',
+    'Every released transmission is a lit floor of the block, labelled with its catalogue number. Press one and it plays — the queue carries the rest of the signal log.',
+  unreleasedSuffix: 'STILL DARK — NOTHING TRANSMITTED YET',
   unreleasedLabel: 'Unreleased flat — nothing transmitted yet',
 } as const;
+
+/** Copy for the compact unreleased count line under the block (never a slab). */
+export function delayVectorUnreleasedLine(count: number): string {
+  const noun = count === 1 ? 'FLAT' : 'FLATS';
+  return `${count} ${noun} ${DELAY_VECTOR_BLOCK.unreleasedSuffix}`;
+}
 
 /** Fake catalogue number in the documentary mono voice (DV—004 style). */
 export function delayVectorCatalogueNo(index: number): string {
   return `DV—${String(index + 1).padStart(3, '0')}`;
 }
 
-export type DelayVectorBlockWindow<T> =
-  | { kind: 'track'; key: string; index: number; track: T; catalogueNo: string }
-  | { kind: 'dark'; key: string };
+export interface DelayVectorBlockRow<T> {
+  key: string;
+  index: number;
+  track: T;
+  catalogueNo: string;
+}
+
+export interface DelayVectorBlockListing<T> {
+  /** One labelled row per released track, in signal-log order. */
+  rows: DelayVectorBlockRow<T>[];
+  /**
+   * How many flats of the block are still unwritten (the façade minimum minus
+   * the released count). Rendered as one compact caption line — never as
+   * empty placeholder slabs.
+   */
+  unreleased: number;
+}
 
 /**
- * Build the façade grid: one window per track, padded with dark "unreleased"
- * windows so the elevation always reads as a complete block (a whole number of
- * four-window floors, at least `minWindows`). Pure and testable.
+ * Build the block listing: a labelled row per released track plus a count of
+ * the flats still being written (the block always reads as at least
+ * `minSlots` floors tall). Pure and testable.
  */
-export function buildBlockWindows<T extends { id: string }>(
+export function buildBlockRows<T extends { id: string }>(
   tracks: readonly T[],
-  minWindows = 12,
-  columns = 4,
-): DelayVectorBlockWindow<T>[] {
-  const floor = Math.max(1, columns);
-  const target = Math.max(minWindows, Math.ceil(tracks.length / floor) * floor || floor);
-  const windows: DelayVectorBlockWindow<T>[] = [];
-  for (let i = 0; i < target; i += 1) {
-    const track = tracks[i];
-    if (track) {
-      windows.push({
-        kind: 'track',
-        key: `track-${track.id}`,
-        index: i,
-        track,
-        catalogueNo: delayVectorCatalogueNo(i),
-      });
-    } else {
-      windows.push({ kind: 'dark', key: `dark-${i}` });
-    }
-  }
-  return windows;
+  minSlots = 12,
+): DelayVectorBlockListing<T> {
+  const rows = tracks.map((track, index) => ({
+    key: `track-${track.id}`,
+    index,
+    track,
+    catalogueNo: delayVectorCatalogueNo(index),
+  }));
+  return { rows, unreleased: Math.max(0, minSlots - tracks.length) };
 }
 
 /**

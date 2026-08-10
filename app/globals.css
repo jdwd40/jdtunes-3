@@ -1022,7 +1022,7 @@ html[data-site='delayvector']:not([data-dv-flash='reduced']) .dv-ghost::after {
 [data-site='delayvector'] .dv-dial:focus-visible,
 [data-site='delayvector'] .dv-flash-toggle:focus-visible,
 [data-site='delayvector'] .dv-signal-skip:focus-visible,
-[data-site='delayvector'] .dv-window-button:focus-visible,
+[data-site='delayvector'] .dv-block-play:focus-visible,
 [data-site='delayvector'] .dv-card-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1151,15 +1151,14 @@ html[data-site='delayvector']:not([data-dv-flash='reduced']) .dv-ghost::after {
 }
 
 /* --------------------------------------------------------------------------
-   THE BLOCK — discography as a tower façade. The <ul> grid is the elevation;
-   lit windows are buttons (released tracks), dark windows are presentation.
+   THE BLOCK — the discography as a tower of labelled floors. Every released
+   track is a full-width row with catalogue number, title, duration and a
+   play affordance, so nothing reads as an empty block. The flats still being
+   written are a single mono caption line, never placeholder slabs.
    ------------------------------------------------------------------------ */
-[data-site='delayvector'] .dv-block-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
+[data-site='delayvector'] .dv-block-list {
   margin: 0;
-  padding: 10px;
+  padding: 0;
   list-style: none;
   border: 1px solid var(--border-light);
   background:
@@ -1167,77 +1166,96 @@ html[data-site='delayvector']:not([data-dv-flash='reduced']) .dv-ghost::after {
     linear-gradient(180deg, #181a1c, #101214);
 }
 
-@media (min-width: 640px) {
-  [data-site='delayvector'] .dv-block-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
+[data-site='delayvector'] .dv-block-row + .dv-block-row {
+  border-top: 1px solid #1c1f21;
 }
 
-[data-site='delayvector'] .dv-window {
-  aspect-ratio: 5 / 6;
+[data-site='delayvector'] .dv-block-row-current {
+  background: rgba(255, 190, 92, 0.06);
 }
 
-[data-site='delayvector'] .dv-window-frame,
-[data-site='delayvector'] .dv-window-button {
-  display: block;
+html[data-site='delayvector'][data-dv-state='saturday'] .dv-block-row-current {
+  background: rgba(41, 197, 255, 0.07);
+}
+
+[data-site='delayvector'] .dv-block-play {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
   width: 100%;
-  height: 100%;
-  border: 1px solid #2b2e30;
-  box-shadow: inset 0 0 0 3px #141618;
-}
-
-[data-site='delayvector'] .dv-window-dark .dv-window-frame {
-  background: linear-gradient(180deg, #0a0c0d, #070809);
-}
-
-[data-site='delayvector'] .dv-window-button {
-  position: relative;
-  padding: 0;
+  min-height: 48px; /* touch target */
+  padding: 0.65rem 0.8rem;
+  background: transparent;
+  border: 0;
   cursor: pointer;
-  /* Warm sodium glow behind the curtain. */
-  background: linear-gradient(180deg, #4a3a22 0%, #33270f 55%, #241b0a 100%);
-  transition: filter var(--dv-t8) ease, box-shadow var(--dv-t8) ease;
+  text-align: left;
+  color: var(--dv-bone);
+  transition: background-color var(--dv-t8) ease;
 }
 
-/* Saturday: the block goes cold — cyan light leaks from the stairwell. */
-html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button {
-  background: linear-gradient(180deg, #16303e 0%, #0e2230 55%, #091722 100%);
+[data-site='delayvector'] .dv-block-play:hover,
+[data-site='delayvector'] .dv-block-play:focus-visible {
+  background: rgba(255, 190, 92, 0.1);
 }
 
-[data-site='delayvector'] .dv-window-button:hover,
-[data-site='delayvector'] .dv-window-button:focus-visible {
-  filter: brightness(1.35);
-  box-shadow: inset 0 0 0 3px #141618, 0 0 14px rgba(255, 190, 92, 0.25);
+html[data-site='delayvector'][data-dv-state='saturday'] .dv-block-play:hover,
+html[data-site='delayvector'][data-dv-state='saturday'] .dv-block-play:focus-visible {
+  background: rgba(41, 197, 255, 0.12);
 }
 
-html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:hover,
-html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:focus-visible {
-  box-shadow: inset 0 0 0 3px #10161c, 0 0 14px rgba(41, 197, 255, 0.3);
-}
-
-[data-site='delayvector'] .dv-window-lamp {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  width: 7px;
-  height: 7px;
+/* The lamp: every lit floor carries a pilot light; the flat currently
+   playing gets the green one — go-green means live. */
+[data-site='delayvector'] .dv-block-lamp {
+  flex: none;
+  width: 8px;
+  height: 8px;
   border-radius: 9999px;
   background: rgba(242, 240, 235, 0.35);
 }
 
-/* The flat currently playing gets the green lamp — go-green means live. */
-[data-site='delayvector'] .dv-window-lamp-live {
+[data-site='delayvector'] .dv-block-lamp-live {
   background: var(--dv-go);
   box-shadow: 0 0 8px rgba(46, 224, 106, 0.85);
 }
 
-[data-site='delayvector'] .dv-block-rail {
+[data-site='delayvector'] .dv-block-catno {
+  flex: none;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+}
+
+[data-site='delayvector'] .dv-block-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+[data-site='delayvector'] .dv-block-duration {
+  flex: none;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+[data-site='delayvector'] .dv-block-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+[data-site='delayvector'] .dv-block-unreleased {
   margin: 0.6rem 0 0;
   font-family: var(--font-geist-mono), monospace;
   font-size: 0.72rem;
   letter-spacing: 0.2em;
   color: var(--text-muted);
-  min-height: 1.2em;
 }
 
 /* --------------------------------------------------------------------------
@@ -1327,6 +1345,39 @@ html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:focus-
 /* Rocky stays monochrome — he belongs to the estate imagery. */
 [data-site='delayvector'] .dv-card[data-member='rocky'] .dv-card-portrait {
   filter: grayscale(1) contrast(1.08) !important;
+}
+
+/* Image-failure fallback: only rendered if a portrait genuinely fails to
+   load. Still reads as a labelled person card — never a blank slab. */
+[data-site='delayvector'] .dv-card-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(58, 62, 62, 0.5), transparent 70%),
+    linear-gradient(180deg, #141618, #0a0c0d);
+}
+
+[data-site='delayvector'] .dv-card-fallback-initial {
+  font-family: var(--dv-display), var(--font-geist-sans), sans-serif;
+  font-stretch: condensed;
+  font-weight: 700;
+  font-size: 3rem;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--dv-overcast);
+}
+
+[data-site='delayvector'] .dv-card-fallback-note {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 [data-site='delayvector'] .dv-card-id {
@@ -1575,7 +1626,7 @@ html[data-site='delayvector'][data-dv-state='saturday'] .dv-window-button:focus-
   }
 
   [data-site='delayvector'] .dv-dial-globe,
-  [data-site='delayvector'] .dv-window-button,
+  [data-site='delayvector'] .dv-block-play,
   [data-site='delayvector'] .dv-card,
   [data-site='delayvector'] .dv-card-media,
   [data-site='delayvector'] .dv-card-portrait,
