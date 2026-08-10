@@ -4,47 +4,26 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { requireAdmin, createInvitation, createProfile, setPassword, disableUser, enableUser } from '@/lib/auth';
 import { query, withTransaction } from '@/lib/db';
-import { deleteObject, safeObjectPath } from '@/lib/storage';
-import { slugify, uniqueSlug } from '@/lib/slug';
+import { deleteObject } from '@/lib/storage';
+import {
+  newSlug,
+  validateCollectionTrackIds,
+  updateTrackMetadata,
+  setTrackArtists,
+  deleteTrack,
+  setTrackImage,
+  setAlbumImage,
+  saveAlbum,
+  deleteAlbum,
+  setAlbumTracks,
+} from '@/lib/content-admin';
 import { ADMIN_SITE_COOKIE, getAdminSite, getSiteBySlug } from '@/lib/site';
 import type { ActionResult } from './social';
 
 export type { ActionResult };
 
-const YT_ID = /^[A-Za-z0-9_-]{11}$/;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * An image path handed to a server action must name a real upload owned by the current
- * site: traversal-free and bucket-prefixed (safeObjectPath), inside jdtunes-images, and
- * under this site's own folder — uploads are stored as jdtunes-images/<site>/<uuid>.<ext>.
- */
-function ownedImagePath(objectPath: string, siteSlug: string): string | null {
-  if (typeof objectPath !== 'string') return null;
-  const safe = safeObjectPath(objectPath);
-  if (!safe) return null;
-  const cleanSite = siteSlug.replace(/[^A-Za-z0-9-]/g, '_');
-  if (!safe.startsWith(`jdtunes-images/${cleanSite}/`)) return null;
-  return safe;
-}
-
-/**
- * Delete an image object only when no row still references it. Used both for the replaced
- * (old) object and for cleaning up a fresh upload whose association failed — this keeps a
- * failed replacement from destroying artwork that is still in use elsewhere.
- */
-async function deleteImageIfUnreferenced(objectPath: string): Promise<void> {
-  const refs = await query(
-    `SELECT 1 FROM (
-       SELECT image_path AS p FROM tracks
-       UNION ALL SELECT cover_path FROM albums
-       UNION ALL SELECT cover_path FROM playlists
-       UNION ALL SELECT image_path FROM artists
-     ) refs WHERE p = $1 LIMIT 1`,
-    [objectPath],
-  );
-  if (refs.rows.length === 0) await deleteObject(objectPath);
-}
+// Business logic lives in lib/content-admin.ts (shared with the content API, issue #5);
+// the actions below add auth, site resolution and cache revalidation around it.
 
 /** Switch the admin-selected site (httpOnly cookie); scopes every admin page/action below. */
 export async function setAdminSite(siteSlug: string): Promise<ActionResult> {
@@ -67,21 +46,6 @@ export async function setAdminSite(siteSlug: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-async function newSlug(table: 'artists' | 'albums' | 'playlists', name: string, siteId: string): Promise<string> {
-  const base = slugify(name);
-  const res = await query<{ slug: string }>(`SELECT slug FROM ${table} WHERE site_id = $1`, [siteId]);
-  return uniqueSlug(base, res.rows.map((r) => r.slug));
-}
-
-async function findOrCreateArtist(name: string, siteId: string): Promise<string> {
-  const trimmed = name.trim();
-  const res = await query<{ id: string }>('SELECT id FROM artists WHERE lower(name) = lower($1) AND site_id = $2', [trimmed, siteId]);
-  if (res.rows[0]) return res.rows[0].id;
-  const slug = await newSlug('artists', trimmed, siteId);
-  const ins = await query<{ id: string }>('INSERT INTO artists (name, slug, site_id) VALUES ($1, $2, $3) RETURNING id', [trimmed, slug, siteId]);
-  return ins.rows[0].id;
-}
-
 // ---------- Tracks ----------
 
 export async function updateTrackAction(
@@ -94,28 +58,8 @@ export async function updateTrackAction(
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  const yt = fields.youtube_id?.trim() || null;
-  if (yt && !YT_ID.test(yt)) return { ok: false, error: 'YouTube ID must be 11 characters (A-Z, 0-9, -, _).' };
-  if (fields.title !== undefined && !fields.title.trim()) return { ok: false, error: 'Title is required.' };
-  const res = await query(
-    `UPDATE tracks SET
-       title = COALESCE($2, title),
-       genre = $3,
-       description = $4,
-       lyrics = $5,
-       youtube_id = $6
-     WHERE id = $1 AND site_id = $7`,
-    [
-      trackId,
-      fields.title?.trim() || null,
-      fields.genre?.trim() || null,
-      fields.description?.trim() || null,
-      fields.lyrics?.trim() || null,
-      yt,
-      site.id,
-    ],
-  );
-  if (res.rowCount === 0) return { ok: false, error: 'Track not found.' };
+  const res = await updateTrackMetadata(site, trackId, fields);
+  if (!res.ok) return res;
   revalidatePath(`/track/${trackId}`);
   revalidatePath('/admin/tracks');
   revalidatePath('/');
@@ -129,17 +73,8 @@ export async function setTrackArtistsAction(trackId: string, artistNames: string
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  const owned = await query('SELECT 1 FROM tracks WHERE id=$1 AND site_id=$2', [trackId, site.id]);
-  if (!owned.rows[0]) return { ok: false, error: 'Track not found.' };
-  const names = artistNames.map((n) => n.trim()).filter(Boolean);
-  if (names.length === 0) return { ok: false, error: 'At least one artist is required.' };
-  await withTransaction(async (client) => {
-    await client.query('DELETE FROM track_artists WHERE track_id=$1', [trackId]);
-    for (let i = 0; i < names.length; i++) {
-      const artistId = await findOrCreateArtist(names[i], site.id);
-      await client.query('INSERT INTO track_artists (track_id, artist_id, position) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [trackId, artistId, i]);
-    }
-  });
+  const res = await setTrackArtists(site, trackId, artistNames);
+  if (!res.ok) return res;
   revalidatePath(`/track/${trackId}`);
   revalidatePath('/');
   return { ok: true };
@@ -152,19 +87,8 @@ export async function deleteTrackAction(trackId: string): Promise<ActionResult> 
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  const res = await query<{ audio_path: string; image_path: string }>(
-    'SELECT audio_path, image_path FROM tracks WHERE id=$1 AND site_id=$2',
-    [trackId, site.id],
-  );
-  const track = res.rows[0];
-  if (!track) return { ok: false, error: 'Track not found.' };
-  // homepage_features has no FK — clear feature rows explicitly so orphans never linger.
-  // Album membership is independent of featuring: removing a feature never deletes a track,
-  // but permanently deleting a track does drop album_tracks links via FK cascade.
-  await query("DELETE FROM homepage_features WHERE feature_type='track' AND ref_id=$1", [trackId]);
-  await query('DELETE FROM tracks WHERE id=$1', [trackId]);
-  await deleteObject(track.audio_path);
-  if (track.image_path) await deleteObject(track.image_path);
+  const res = await deleteTrack(site, trackId);
+  if (!res.ok) return res;
   revalidatePath('/');
   revalidatePath('/admin/tracks');
   revalidatePath('/admin/featured');
@@ -188,22 +112,8 @@ export async function setTrackImageAction(trackId: string, imagePath: string): P
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  if (!UUID_RE.test(trackId)) return { ok: false, error: 'Track not found.' };
-  const newPath = ownedImagePath(imagePath, site.slug);
-  if (!newPath) return { ok: false, error: 'Invalid image path.' };
-  const old = await query<{ image_path: string | null }>('SELECT image_path FROM tracks WHERE id=$1 AND site_id=$2', [trackId, site.id]);
-  if (!old.rows[0]) {
-    await deleteImageIfUnreferenced(newPath);
-    return { ok: false, error: 'Track not found.' };
-  }
-  try {
-    await query('UPDATE tracks SET image_path=$2 WHERE id=$1', [trackId, newPath]);
-  } catch {
-    await deleteImageIfUnreferenced(newPath);
-    return { ok: false, error: 'Could not update the track cover. Please try again.' };
-  }
-  const oldPath = old.rows[0].image_path;
-  if (oldPath && oldPath !== newPath) await deleteImageIfUnreferenced(oldPath);
+  const res = await setTrackImage(site, trackId, imagePath);
+  if (!res.ok) return res;
   revalidatePath(`/track/${trackId}`);
   revalidatePath('/admin/tracks');
   revalidatePath('/');
@@ -218,26 +128,10 @@ export async function setAlbumImageAction(albumId: string, imagePath: string): P
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  if (!UUID_RE.test(albumId)) return { ok: false, error: 'Album not found.' };
-  const newPath = ownedImagePath(imagePath, site.slug);
-  if (!newPath) return { ok: false, error: 'Invalid image path.' };
-  const old = await query<{ cover_path: string | null; slug: string }>(
-    'SELECT cover_path, slug FROM albums WHERE id=$1 AND site_id=$2',
-    [albumId, site.id],
-  );
-  if (!old.rows[0]) {
-    await deleteImageIfUnreferenced(newPath);
-    return { ok: false, error: 'Album not found.' };
-  }
-  try {
-    await query('UPDATE albums SET cover_path=$2 WHERE id=$1', [albumId, newPath]);
-  } catch {
-    await deleteImageIfUnreferenced(newPath);
-    return { ok: false, error: 'Could not update the album cover. Please try again.' };
-  }
-  const oldPath = old.rows[0].cover_path;
-  if (oldPath && oldPath !== newPath) await deleteImageIfUnreferenced(oldPath);
-  revalidatePath(`/album/${old.rows[0].slug}`);
+  const res = await setAlbumImage(site, albumId, imagePath);
+  if (!res.ok) return res;
+  const album = await query<{ slug: string }>('SELECT slug FROM albums WHERE id=$1', [albumId]);
+  if (album.rows[0]) revalidatePath(`/album/${album.rows[0].slug}`);
   revalidatePath('/admin/albums');
   revalidatePath('/');
   return { ok: true };
@@ -293,31 +187,6 @@ export async function deleteArtistAction(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-// ---------- Collection membership ----------
-
-/**
- * Normalise and validate an ordered track-ID list before a membership rewrite:
- * blanks are dropped, duplicates keep their first occurrence, and every ID must be
- * a well-formed UUID naming a track owned by the current site. Returning a clear
- * error here keeps raw FK / same-site-trigger exceptions out of the client.
- * An empty result is valid — it clears the collection, leaving standalone tracks.
- */
-async function validateCollectionTrackIds(
-  trackIds: string[],
-  siteId: string,
-): Promise<{ ids: string[]; error?: string }> {
-  const ids = [...new Set(trackIds.filter((id) => typeof id === 'string' && id.trim()))];
-  if (ids.length === 0) return { ids };
-  if (ids.some((id) => !UUID_RE.test(id))) {
-    return { ids: [], error: 'One or more track IDs are invalid.' };
-  }
-  const existing = await query<{ id: string }>('SELECT id FROM tracks WHERE id = ANY($1::uuid[]) AND site_id = $2', [ids, siteId]);
-  if (existing.rows.length !== ids.length) {
-    return { ids: [], error: 'One or more tracks were not found in this site.' };
-  }
-  return { ids };
-}
-
 // ---------- Albums ----------
 
 export async function saveAlbumAction(
@@ -330,25 +199,10 @@ export async function saveAlbumAction(
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  const title = fields.title.trim();
-  if (!title) return { ok: false, error: 'Title is required.' };
-  if (id) {
-    const res = await query(
-      'UPDATE albums SET title=$2, cover_path=COALESCE($3, cover_path) WHERE id=$1 AND site_id=$4',
-      [id, title, fields.cover_path ?? null, site.id],
-    );
-    if (res.rowCount === 0) return { ok: false, error: 'Album not found.' };
-    revalidatePath('/admin/albums');
-    return { ok: true, id };
-  }
-  const slug = await newSlug('albums', title, site.id);
-  const pos = await query<{ n: number }>('SELECT COALESCE(MAX(position)+1, 0) AS n FROM albums WHERE site_id=$1', [site.id]);
-  const res = await query<{ id: string }>(
-    'INSERT INTO albums (title, slug, cover_path, position, site_id) VALUES ($1,$2,$3,$4,$5) RETURNING id',
-    [title, slug, fields.cover_path ?? null, pos.rows[0].n, site.id],
-  );
+  const res = await saveAlbum(site, id, fields);
+  if (!res.ok) return res;
   revalidatePath('/admin/albums');
-  return { ok: true, id: res.rows[0].id };
+  return res;
 }
 
 export async function deleteAlbumAction(id: string): Promise<ActionResult> {
@@ -358,10 +212,8 @@ export async function deleteAlbumAction(id: string): Promise<ActionResult> {
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  // Deleting an album must not delete its tracks: album_tracks cascades, tracks remain.
-  const res = await query('DELETE FROM albums WHERE id=$1 AND site_id=$2', [id, site.id]);
-  if (res.rowCount === 0) return { ok: false, error: 'Album not found.' };
-  await query("DELETE FROM homepage_features WHERE feature_type='album' AND ref_id=$1", [id]);
+  const res = await deleteAlbum(site, id);
+  if (!res.ok) return res;
   revalidatePath('/admin/albums');
   revalidatePath('/');
   return { ok: true };
@@ -374,21 +226,10 @@ export async function setAlbumTracksAction(albumId: string, trackIds: string[]):
     return { ok: false, error: 'Admin only.' };
   }
   const site = await getAdminSite();
-  const album = await query<{ slug: string }>('SELECT slug FROM albums WHERE id=$1 AND site_id=$2', [albumId, site.id]);
-  if (!album.rows[0]) return { ok: false, error: 'Album not found.' };
-  const { ids, error } = await validateCollectionTrackIds(trackIds, site.id);
-  if (error) return { ok: false, error };
-  try {
-    await withTransaction(async (client) => {
-      await client.query('DELETE FROM album_tracks WHERE album_id=$1', [albumId]);
-      for (let i = 0; i < ids.length; i++) {
-        await client.query('INSERT INTO album_tracks (album_id, track_id, position) VALUES ($1,$2,$3)', [albumId, ids[i], i]);
-      }
-    });
-  } catch {
-    return { ok: false, error: 'Could not save the album tracks. Please try again.' };
-  }
-  revalidatePath(`/album/${album.rows[0].slug}`);
+  const res = await setAlbumTracks(site, albumId, trackIds);
+  if (!res.ok) return res;
+  const album = await query<{ slug: string }>('SELECT slug FROM albums WHERE id=$1', [albumId]);
+  if (album.rows[0]) revalidatePath(`/album/${album.rows[0].slug}`);
   revalidatePath('/admin/albums');
   return { ok: true };
 }

@@ -71,9 +71,7 @@ export async function POST(request: Request) {
       coverPath,
     });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: `Database error: ${e instanceof Error ? e.message : 'unknown'}` },
-      { status: 500 },
-    );
+    console.error('album-upload failed', e);
+    return NextResponse.json({ ok: false, error: 'Could not create the album. Please try again.' }, { status: 500 });
   }
 }
