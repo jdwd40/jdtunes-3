@@ -8,6 +8,7 @@ import {
   saveAlbumAction,
   deleteAlbumAction,
   reorderAlbumsAction,
+  setAlbumImageAction,
   savePlaylistAction,
   deletePlaylistAction,
   reorderPlaylistsAction,
@@ -131,6 +132,21 @@ export function CollectionManager({ kind, items }: { kind: 'album' | 'playlist';
                 {item.title}
               </a>
               <p className="text-xs text-[var(--text-dim)]">{item.track_count} tracks</p>
+              {kind === 'album' && (
+                <div className="mt-1">
+                  <ImageUploadButton
+                    label="Replace cover"
+                    onUploaded={(path) =>
+                      startTransition(async () => {
+                        const res = await setAlbumImageAction(item.id, path);
+                        if (!res.ok) toast.error(res.error);
+                        else toast.success('Cover updated.');
+                        router.refresh();
+                      })
+                    }
+                  />
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-1">
               <button onClick={() => move(i, i - 1)} disabled={i === 0 || pending} aria-label="Move up" className="text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30">
