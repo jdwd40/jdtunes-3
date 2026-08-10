@@ -208,6 +208,33 @@ export async function deleteArtistAction(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+// ---------- Collection membership ----------
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Normalise and validate an ordered track-ID list before a membership rewrite:
+ * blanks are dropped, duplicates keep their first occurrence, and every ID must be
+ * a well-formed UUID naming a track owned by the current site. Returning a clear
+ * error here keeps raw FK / same-site-trigger exceptions out of the client.
+ * An empty result is valid — it clears the collection, leaving standalone tracks.
+ */
+async function validateCollectionTrackIds(
+  trackIds: string[],
+  siteId: string,
+): Promise<{ ids: string[]; error?: string }> {
+  const ids = [...new Set(trackIds.filter((id) => typeof id === 'string' && id.trim()))];
+  if (ids.length === 0) return { ids };
+  if (ids.some((id) => !UUID_RE.test(id))) {
+    return { ids: [], error: 'One or more track IDs are invalid.' };
+  }
+  const existing = await query<{ id: string }>('SELECT id FROM tracks WHERE id = ANY($1::uuid[]) AND site_id = $2', [ids, siteId]);
+  if (existing.rows.length !== ids.length) {
+    return { ids: [], error: 'One or more tracks were not found in this site.' };
+  }
+  return { ids };
+}
+
 // ---------- Albums ----------
 
 export async function saveAlbumAction(
@@ -266,12 +293,18 @@ export async function setAlbumTracksAction(albumId: string, trackIds: string[]):
   const site = await getAdminSite();
   const album = await query<{ slug: string }>('SELECT slug FROM albums WHERE id=$1 AND site_id=$2', [albumId, site.id]);
   if (!album.rows[0]) return { ok: false, error: 'Album not found.' };
-  await withTransaction(async (client) => {
-    await client.query('DELETE FROM album_tracks WHERE album_id=$1', [albumId]);
-    for (let i = 0; i < trackIds.length; i++) {
-      await client.query('INSERT INTO album_tracks (album_id, track_id, position) VALUES ($1,$2,$3)', [albumId, trackIds[i], i]);
-    }
-  });
+  const { ids, error } = await validateCollectionTrackIds(trackIds, site.id);
+  if (error) return { ok: false, error };
+  try {
+    await withTransaction(async (client) => {
+      await client.query('DELETE FROM album_tracks WHERE album_id=$1', [albumId]);
+      for (let i = 0; i < ids.length; i++) {
+        await client.query('INSERT INTO album_tracks (album_id, track_id, position) VALUES ($1,$2,$3)', [albumId, ids[i], i]);
+      }
+    });
+  } catch {
+    return { ok: false, error: 'Could not save the album tracks. Please try again.' };
+  }
   revalidatePath(`/album/${album.rows[0].slug}`);
   revalidatePath('/admin/albums');
   return { ok: true };
@@ -349,12 +382,18 @@ export async function setPlaylistTracksAction(playlistId: string, trackIds: stri
   const site = await getAdminSite();
   const playlist = await query<{ slug: string }>('SELECT slug FROM playlists WHERE id=$1 AND site_id=$2', [playlistId, site.id]);
   if (!playlist.rows[0]) return { ok: false, error: 'Playlist not found.' };
-  await withTransaction(async (client) => {
-    await client.query('DELETE FROM playlist_tracks WHERE playlist_id=$1', [playlistId]);
-    for (let i = 0; i < trackIds.length; i++) {
-      await client.query('INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ($1,$2,$3)', [playlistId, trackIds[i], i]);
-    }
-  });
+  const { ids, error } = await validateCollectionTrackIds(trackIds, site.id);
+  if (error) return { ok: false, error };
+  try {
+    await withTransaction(async (client) => {
+      await client.query('DELETE FROM playlist_tracks WHERE playlist_id=$1', [playlistId]);
+      for (let i = 0; i < ids.length; i++) {
+        await client.query('INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ($1,$2,$3)', [playlistId, ids[i], i]);
+      }
+    });
+  } catch {
+    return { ok: false, error: 'Could not save the playlist tracks. Please try again.' };
+  }
   revalidatePath(`/playlist/${playlist.rows[0].slug}`);
   revalidatePath('/admin/playlists');
   return { ok: true };
