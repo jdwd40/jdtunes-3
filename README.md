@@ -8,6 +8,8 @@ This repository is currently **specification-first** and intended for an automat
 
 The complete MVP requirements are in [`SPEC.md`](./SPEC.md).
 
+The authenticated content management API (albums, tracks, artwork) is documented in [`docs/content-api.md`](./docs/content-api.md).
+
 ## MVP Highlights
 
 - Public MP3 streaming and downloads.
