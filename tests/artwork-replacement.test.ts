@@ -43,6 +43,7 @@ vi.mock('@/lib/storage', async (importOriginal) => {
     deleteObject: async (objectPath: string) => {
       mockState.deletedObjects.push(objectPath);
     },
+    objectExists: async () => true,
     getPublicImageUrl: (objectPath: string | null) => (objectPath ? `/mock-images/${objectPath}` : null),
   };
 });

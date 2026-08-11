@@ -50,7 +50,7 @@ export function resultResponse(res: ContentResult, okExtra: Record<string, unkno
   return apiError(/^[a-z]+ not found/i.test(res.error) ? 404 : 400, res.error);
 }
 
-export type ArtworkOutcome = (ContentResult & { path?: string }) | { response: NextResponse };
+export type ArtworkOutcome = (ContentResult & { path?: string; fresh?: boolean }) | { response: NextResponse };
 
 /**
  * Shared artwork-replacement flow for albums and tracks. Accepts either
@@ -84,7 +84,7 @@ export async function replaceArtwork(
       await deleteObject(objectPath);
       return res;
     }
-    return { ...res, path: objectPath };
+    return { ...res, path: objectPath, fresh: true };
   }
   const body = await readJsonObject(request);
   if (!body) return { response: apiError(400, 'Invalid JSON body.') };
@@ -93,5 +93,5 @@ export async function replaceArtwork(
   }
   const res = await setImage(site, id, body.image_path.trim());
   if (!res.ok) return res;
-  return { ...res, path: body.image_path.trim() };
+  return { ...res, path: body.image_path.trim(), fresh: false };
 }

@@ -1,0 +1,122 @@
+name: Deploy JDTunes 3
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jdtunes-3-production
+  cancel-in-progress: false
+
+env:
+  APP_MIRROR: /home/jd/autobuild-deploy/apps/jdtunes-3
+  APP_HOST: 100.103.129.22
+  APP_USER: jd
+  APP_PORT: "4020"
+  APP_CHECKOUT: /home/jd/autobuild-deploy/apps/jdtunes-3
+  SSH_KEY: /home/jd/.ssh/hermes_deploy
+
+jobs:
+  deploy:
+    name: Build and deploy production
+    runs-on:
+      - self-hosted
+      - linux
+      - x64
+      - jdtunes-3-deploy
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out pushed revision
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Validate deployment host prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$APP_MIRROR"
+          test -f "$SSH_KEY"
+          test -f "$HOME/.ssh/known_hosts"
+          test -f "$APP_MIRROR/.env.local"
+          test -f "$APP_MIRROR/package-lock.json"
+          command -v rsync >/dev/null
+          command -v npm >/dev/null
+          command -v ssh >/dev/null
+          ssh-keygen -y -f "$SSH_KEY" >/dev/null
+
+      - name: Update production checkout on app VPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -p "$APP_PORT" "$APP_USER@$APP_HOST" \
+            "cd '$APP_CHECKOUT' && git fetch origin master && git checkout master && git reset --hard '$GITHUB_SHA'"
+
+      - name: Sync source to path-identical build mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          rsync -a --delete-delay \
+            --exclude='.git/' \
+            --exclude='.next/' \
+            --exclude='node_modules/' \
+            --exclude='.env*' \
+            "$GITHUB_WORKSPACE/" "$APP_MIRROR/"
+
+      - name: Install dependencies
+        working-directory: /home/jd/autobuild-deploy/apps/jdtunes-3
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+
+      - name: Run production gates
+        working-directory: /home/jd/autobuild-deploy/apps/jdtunes-3
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm test
+          npx tsc --noEmit
+          npm run lint
+
+      - name: Build at the path used by production
+        working-directory: /home/jd/autobuild-deploy/apps/jdtunes-3
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_ENV=production
+          npm run build
+          test -f .next/prerender-manifest.json
+
+      - name: Ship the verified Next build
+        shell: bash
+        run: |
+          set -euo pipefail
+          rsync -az --delete \
+            -e "ssh -i $SSH_KEY -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -p $APP_PORT" \
+            "$APP_MIRROR/.next/" \
+            "$APP_USER@$APP_HOST:$APP_CHECKOUT/.next/"
+
+      - name: Restart and smoke-test production
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -p "$APP_PORT" "$APP_USER@$APP_HOST" \
+            "systemctl --user restart deploy@jdtunes-3.service && \
+             for i in 1 2 3 4 5 6 7 8 9 10; do \
+               systemctl --user is-active --quiet deploy@jdtunes-3.service && \
+               test \"\$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:4201/health)\" = 200 && exit 0; \
+               sleep 1; \
+             done; \
+             systemctl --user status --no-pager deploy@jdtunes-3.service; exit 1"
+          for url in https://freqdom.com/health https://k-luv.com/health https://delayvector.com/health; do
+            test "$(curl -fsS -o /dev/null -w '%{http_code}' "$url")" = 200
+          done

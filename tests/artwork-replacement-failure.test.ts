@@ -54,6 +54,7 @@ vi.mock('@/lib/storage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/storage')>();
   return {
     ...actual,
+    objectExists: async () => true,
     deleteObject: async (objectPath: string) => {
       mockState.deletedObjects.push(objectPath);
     },

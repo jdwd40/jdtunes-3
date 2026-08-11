@@ -5,7 +5,7 @@
 import crypto from 'node:crypto';
 import * as mm from 'music-metadata';
 import { query, withTransaction } from './db';
-import { deleteObject, saveFile, safeObjectPath } from './storage';
+import { deleteObject, objectExists, saveFile, safeObjectPath } from './storage';
 import { extractMp3Metadata, type ExtractedMetadata } from './metadata';
 import { findOrCreateArtist, ownedImagePath, UUID_RE, YT_ID } from './content-admin';
 import type { Site } from './types';
@@ -89,6 +89,9 @@ export async function uploadTrackFromFormData(form: FormData, site: Site): Promi
   if (coverPathField && !ownedImagePath(coverPathField, site.slug)) {
     return { ok: false, status: 400, error: 'Invalid image path.' };
   }
+  if (coverPathField && !(await objectExists(coverPathField))) {
+    return { ok: false, status: 400, error: 'Invalid image path.' };
+  }
   // Validate album ownership before storing any newly uploaded cover, so an invalid
   // album_id cannot leave a fresh image orphaned.
   let albumCoverPath: string | null = null;
@@ -99,6 +102,12 @@ export async function uploadTrackFromFormData(form: FormData, site: Site): Promi
     );
     if (!albumOwned.rows[0]) return { ok: false, status: 400, error: 'Album not found.' };
     albumCoverPath = albumOwned.rows[0].cover_path;
+    // A database path is not proof that the object still exists. Clear a stale album
+    // reference rather than propagating a broken image to a new track.
+    if (albumCoverPath && !(await objectExists(albumCoverPath))) {
+      await query('UPDATE albums SET cover_path=NULL WHERE id=$1 AND site_id=$2 AND cover_path=$3', [albumId, site.id, albumCoverPath]);
+      albumCoverPath = null;
+    }
   }
   if (cover instanceof File && cover.size > 0) {
     if (!IMAGE_MIME.test(cover.type)) {
