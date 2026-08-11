@@ -260,6 +260,42 @@ export async function setAlbumTracks(site: Site, albumId: string, trackIds: stri
   return { ok: true, id: albumId };
 }
 
+// ---------- Featured album (issue #14) ----------
+
+/**
+ * The admin-selected featured album for a site — a singular, persistent setting
+ * (site_featured_albums), independent from the homepage_features spotlight list.
+ * Null when unset or when the featured album was deleted (FK clears the pointer).
+ */
+export async function getFeaturedAlbumId(siteId: string): Promise<string | null> {
+  const res = await query<{ album_id: string | null }>(
+    'SELECT album_id FROM site_featured_albums WHERE site_id = $1',
+    [siteId],
+  );
+  return res.rows[0]?.album_id ?? null;
+}
+
+/**
+ * Set, change or clear the featured album. A non-null ID must be a well-formed UUID
+ * naming an album owned by this site — cross-site/unknown IDs are a clean
+ * "Album not found." (never a raw FK error). Null clears the setting.
+ */
+export async function setFeaturedAlbum(site: Site, albumId: string | null): Promise<ContentResult> {
+  if (albumId === null) {
+    await query('DELETE FROM site_featured_albums WHERE site_id = $1', [site.id]);
+    return { ok: true };
+  }
+  if (!UUID_RE.test(albumId)) return { ok: false, error: 'Album not found.' };
+  const owned = await query('SELECT 1 FROM albums WHERE id = $1 AND site_id = $2', [albumId, site.id]);
+  if (!owned.rows[0]) return { ok: false, error: 'Album not found.' };
+  await query(
+    `INSERT INTO site_featured_albums (site_id, album_id) VALUES ($1, $2)
+     ON CONFLICT (site_id) DO UPDATE SET album_id = EXCLUDED.album_id`,
+    [site.id, albumId],
+  );
+  return { ok: true, id: albumId };
+}
+
 // ---------- Reads & serialization (content API) ----------
 
 const TRACK_SELECT = `

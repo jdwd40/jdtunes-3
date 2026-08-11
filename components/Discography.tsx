@@ -18,9 +18,9 @@ import { PlayAllButton } from './TrackActions';
  * Theming is inherited from the active site's CSS variables, so Freqdom,
  * K-LUV and Delay Vector each keep their identity; callers pass a className
  * hook (e.g. `kluv-discography`, `dv-discography`) for the small per-site
- * flavour rules in globals.css. `defaultAlbumId` is the seam for issue #14's
- * persistent featured-album setting — the server can pass it once that
- * setting exists, without any change to this component's shape.
+ * flavour rules in globals.css. `defaultAlbumId` carries issue #14's persistent
+ * featured-album setting — the server passes the admin-selected album id and the
+ * discography opens with it selected.
  */
 export function Discography({
   albums,

@@ -26,11 +26,14 @@ export function KLuvHome({
   features,
   albums,
   latest,
+  defaultAlbumId,
 }: {
   site: Site;
   features: HomepageData;
   albums: BrowseAlbum[];
   latest: TrackWithArtists[];
+  /** Admin-selected featured album (issue #14): the discography's default selection. */
+  defaultAlbumId?: string;
 }) {
   const hero = {
     kicker: site.theme_config.hero_kicker || KLUV_HOME.hero.kicker,
@@ -163,6 +166,7 @@ export function KLuvHome({
           <Discography
             albums={sortedAlbums}
             featuredIds={featuredAlbumIds}
+            defaultAlbumId={defaultAlbumId}
             className="kluv-discography"
             selectorHeading={KLUV_HOME.albums.selectorHeading}
           />

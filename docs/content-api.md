@@ -88,6 +88,24 @@ keeping first occurrence; an empty array clears the album. Every ID must be a UU
 track in the same site, otherwise the whole list is rejected (400) and membership is
 unchanged.
 
+### Featured album (issue #14)
+
+The featured album is a singular, persistent per-site setting (table
+`site_featured_albums`) naming the release the public discography opens with — separate
+from the multi-row `homepage_features` spotlight lists. Other albums remain selectable
+on the public pages regardless.
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET | `/api/admin/content/featured-album` | Current setting: `{ ok, site, featured_album_id, album }` — both `null` when unset (`album` is the full album detail with ordered tracks when set) |
+| PUT | `/api/admin/content/featured-album` | Set/change/clear: JSON `{ "album_id": "<uuid>" }` to set or change, `{ "album_id": null }` to clear. Response mirrors GET |
+
+Validation: malformed JSON, a missing/non-string `album_id` or a non-UUID string → 400;
+a UUID that is unknown or belongs to another site → 404 `Album not found.` (the setting
+is left unchanged). Deleting the featured album (via `DELETE …/albums/{id}` or the
+admin UI) automatically clears the setting — the next GET returns `null`s and the
+discography falls back to its first release.
+
 ### Tracks
 
 | Method | Path | Description |
@@ -154,6 +172,13 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 # Set album track order
 curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"track_ids":["<uuid2>","<uuid1>"]}' "$BASE/albums/<album-uuid>/tracks"
+
+# Read / set / clear the featured album
+curl -s -H "Authorization: Bearer $TOKEN" "$BASE/featured-album?site=kluv"
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"album_id":"<album-uuid>"}' "$BASE/featured-album"
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"album_id":null}' "$BASE/featured-album"
 
 # Replace track artwork with a fresh upload
 curl -s -X PUT -H "Authorization: Bearer $TOKEN" -F file=@new-cover.png \

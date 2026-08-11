@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { getPublicImageUrl } from '@/lib/storage';
 import { getAdminSite } from '@/lib/site';
 import { CollectionManager, type AdminCollectionRow } from '@/components/admin/CollectionManager';
+import { FeaturedAlbumPicker } from '@/components/admin/FeaturedAlbumPicker';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · Albums' };
@@ -32,6 +33,18 @@ export default async function AdminAlbumsPage() {
     featured: r.featured,
   }));
 
+  // Current featured-album setting for this site (issue #14). The join guarantees a
+  // stale pointer (album deleted with the FK setting the pointer NULL) reads as unset.
+  const featured = await query<{ album_id: string | null; title: string | null }>(
+    `SELECT fa.album_id, a.title
+     FROM site_featured_albums fa LEFT JOIN albums a ON a.id = fa.album_id
+     WHERE fa.site_id = $1`,
+    [site.id],
+  );
+  const featuredRow = featured.rows[0];
+  const featuredId = featuredRow?.album_id ?? null;
+  const featuredTitle = featuredId ? (featuredRow?.title ?? null) : null;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -48,6 +61,11 @@ export default async function AdminAlbumsPage() {
           + Upload album
         </Link>
       </div>
+      <FeaturedAlbumPicker
+        albums={items.map((i) => ({ id: i.id, title: i.title }))}
+        currentId={featuredId}
+        currentTitle={featuredTitle}
+      />
       <CollectionManager kind="album" items={items} />
     </div>
   );

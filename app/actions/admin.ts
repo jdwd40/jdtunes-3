@@ -16,6 +16,7 @@ import {
   saveAlbum,
   deleteAlbum,
   setAlbumTracks,
+  setFeaturedAlbum,
 } from '@/lib/content-admin';
 import { ADMIN_SITE_COOKIE, getAdminSite, getSiteBySlug } from '@/lib/site';
 import type { ActionResult } from './social';
@@ -244,6 +245,26 @@ export async function reorderAlbumsAction(orderedIds: string[]): Promise<ActionR
   for (let i = 0; i < orderedIds.length; i++) {
     await query('UPDATE albums SET position=$2 WHERE id=$1 AND site_id=$3', [orderedIds[i], i, site.id]);
   }
+  revalidatePath('/admin/albums');
+  revalidatePath('/');
+  return { ok: true };
+}
+
+// ---------- Featured album (issue #14) ----------
+
+/**
+ * Set, change or clear the featured album for the admin-selected site. Null clears.
+ * This is the singular discography lead — independent from homepage feature toggles.
+ */
+export async function setFeaturedAlbumAction(albumId: string | null): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+  } catch {
+    return { ok: false, error: 'Admin only.' };
+  }
+  const site = await getAdminSite();
+  const res = await setFeaturedAlbum(site, albumId);
+  if (!res.ok) return res;
   revalidatePath('/admin/albums');
   revalidatePath('/');
   return { ok: true };
