@@ -155,6 +155,19 @@ export const DELAY_VECTOR_BLOCK = {
   unreleasedLabel: 'Unreleased flat — nothing transmitted yet',
 } as const;
 
+/**
+ * The releases shelf (issue #13): one prominent selected release with its
+ * complete running order, plus the other releases visible and selectable.
+ * The block stays the track-level façade; this is the album-level shelf.
+ */
+export const DELAY_VECTOR_RELEASES = {
+  kicker: 'The catalogue',
+  title: 'Releases',
+  intro:
+    'Every release on this frequency. The selected one is up top in full — press another sleeve and its complete running order lands in its place.',
+  selectorHeading: 'Other releases on this frequency',
+} as const;
+
 /** Copy for the compact unreleased count line under the block (never a slab). */
 export function delayVectorUnreleasedLine(count: number): string {
   const noun = count === 1 ? 'FLAT' : 'FLATS';

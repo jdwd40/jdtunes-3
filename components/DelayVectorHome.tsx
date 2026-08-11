@@ -8,11 +8,13 @@ import {
   DELAY_VECTOR_MANIFESTO,
   DELAY_VECTOR_NIGHT_HERO,
   DELAY_VECTOR_PLAYER,
+  DELAY_VECTOR_RELEASES,
   DELAY_VECTOR_RENT,
   DELAY_VECTOR_SATURDAY,
 } from '@/lib/delayvector';
 import type { TrackWithArtists } from '@/lib/types';
 import { TrackList } from '@/components/TrackList';
+import { Discography } from '@/components/Discography';
 import { PlayAllButton } from '@/components/TrackActions';
 import { DelayVectorBlock } from '@/components/DelayVectorBlock';
 import { DelayVectorFirm } from '@/components/DelayVectorFirm';
@@ -24,13 +26,15 @@ import { DelayVectorFirm } from '@/components/DelayVectorFirm';
  * and K-LUV are untouched.
  *
  * Architecture (top → bottom): signal hero → TRANSMISSION PLAYER (the music
- * section, real catalogue data) → manifesto → THE BLOCK (discography as a
- * tower façade) → THE FIRM (meet-the-crew portrait card grid) → RENT IS
- * THE SENTENCE (no neon) → SATURDAY (full-bleed release) → COMEDOWN. The Monday/Saturday
- * dial and the first-visit signal lock live in the root layout.
+ * section, real catalogue data) → manifesto → THE BLOCK (track-level façade)
+ * → RELEASES (the album discography shelf) → THE FIRM (meet-the-crew portrait
+ * card grid) → RENT IS THE SENTENCE (no neon) → SATURDAY (full-bleed release)
+ * → COMEDOWN. The Monday/Saturday dial and the first-visit signal lock live
+ * in the root layout.
  */
 export function DelayVectorHome({
   features,
+  albums,
   latest,
 }: {
   features: HomepageData;
@@ -42,6 +46,13 @@ export function DelayVectorHome({
   // The transmission player leads with featured transmissions; without any it
   // falls back to the raw signal log so the section still plays music.
   const playerTracks = featuredTracks.length > 0 ? featuredTracks : latestTracks;
+
+  // Featured releases lead the shelf; the rest keep their admin order.
+  const featuredAlbumIds = new Set(features.albums.map((a) => a.id));
+  const sortedAlbums = [
+    ...albums.filter((a) => featuredAlbumIds.has(a.id)),
+    ...albums.filter((a) => !featuredAlbumIds.has(a.id)),
+  ];
 
   return (
     <div className="dv-home space-y-12">
@@ -116,6 +127,28 @@ export function DelayVectorHome({
           </div>
           <p className="mb-4 max-w-lg text-sm text-[var(--text-muted)]">{DELAY_VECTOR_BLOCK.intro}</p>
           <DelayVectorBlock tracks={latestTracks} />
+        </section>
+      )}
+
+      {/* RELEASES — the album-level discography shelf (issue #13): one
+          prominent selected release with its complete running order, the
+          other releases visible and selectable below. */}
+      {sortedAlbums.length > 0 && (
+        <section aria-labelledby="dv-releases-heading">
+          <p className="dv-section-kicker">{'//'} {DELAY_VECTOR_RELEASES.kicker}</p>
+          <div className="section-heading mb-1 flex items-baseline gap-2">
+            <h2 id="dv-releases-heading" className="text-lg font-semibold tracking-tight">
+              {DELAY_VECTOR_RELEASES.title}
+            </h2>
+            <span className="text-xs text-[var(--text-dim)]">{sortedAlbums.length}</span>
+          </div>
+          <p className="mb-4 max-w-lg text-sm text-[var(--text-muted)]">{DELAY_VECTOR_RELEASES.intro}</p>
+          <Discography
+            albums={sortedAlbums}
+            featuredIds={featuredAlbumIds}
+            className="dv-discography"
+            selectorHeading={DELAY_VECTOR_RELEASES.selectorHeading}
+          />
         </section>
       )}
 

@@ -5,7 +5,7 @@ import { toQueueTrack } from '@/lib/catalogue';
 import { KLUV_GALLERY_IMAGES, KLUV_HOME } from '@/lib/kluv';
 import type { Site, TrackWithArtists } from '@/lib/types';
 import { TrackList } from '@/components/TrackList';
-import { AlbumCard } from '@/components/AlbumCard';
+import { Discography } from '@/components/Discography';
 import { PlayAllButton } from '@/components/TrackActions';
 import { KLuvGallery } from '@/components/KLuvGallery';
 
@@ -160,11 +160,12 @@ export function KLuvHome({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-            {sortedAlbums.map((album) => (
-              <AlbumCard key={album.id} album={album} featured={featuredAlbumIds.has(album.id)} />
-            ))}
-          </div>
+          <Discography
+            albums={sortedAlbums}
+            featuredIds={featuredAlbumIds}
+            className="kluv-discography"
+            selectorHeading={KLUV_HOME.albums.selectorHeading}
+          />
         )}
       </section>
     </div>

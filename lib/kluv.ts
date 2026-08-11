@@ -71,6 +71,7 @@ export const KLUV_HOME = {
   albums: {
     kicker: 'The records',
     title: 'Albums',
+    selectorHeading: 'Pick another record',
     emptyTitle: 'No albums yet',
     emptyHint: 'Albums appear here in full glamour as soon as they are published.',
   },

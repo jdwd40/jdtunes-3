@@ -2068,3 +2068,23 @@ html[data-site='kluv'] {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   Discography (issue #13) — the shared selected-release + selector shelf.
+   The component itself is styled with the site's CSS variables, so each
+   surface keeps its palette automatically; only small flavour hooks live
+   here so each site keeps its own voice. Freqdom needs no overrides.
+   ========================================================================== */
+
+/* Delay Vector: condensed display stack on the shelf heading + panel title. */
+[data-site='delayvector'] .dv-discography .discography-selected-title,
+[data-site='delayvector'] .dv-discography .discography-selector-heading {
+  font-family: var(--dv-display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* K-LUV: a soft rose glow lifts the selected record off the shelf. */
+[data-site='kluv'] .kluv-discography .discography-selected {
+  box-shadow: 0 24px 60px -32px rgba(255, 111, 181, 0.35);
+}
