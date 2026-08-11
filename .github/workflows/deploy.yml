@@ -77,7 +77,11 @@ jobs:
           set -euo pipefail
           test -x "$DEPENDENCY_CACHE/.bin/next"
           test -x "$DEPENDENCY_CACHE/.bin/vitest"
-          rsync -a --delete "$DEPENDENCY_CACHE/" "$APP_MIRROR/node_modules/"
+          if [ -e "$APP_MIRROR/node_modules" ] && [ ! -L "$APP_MIRROR/node_modules" ]; then
+            rm -rf "$APP_MIRROR/node_modules"
+          fi
+          ln -sfn "$DEPENDENCY_CACHE" "$APP_MIRROR/node_modules"
+          test -x "$APP_MIRROR/node_modules/.bin/next"
 
       - name: Run production gates
         working-directory: /home/jd/autobuild-deploy/apps/jdtunes-3
