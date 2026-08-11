@@ -88,6 +88,17 @@ export function validateAudioToken(token: string): { path: string } | null {
   }
 }
 
+export async function objectExists(objectPath: string): Promise<boolean> {
+  const full = absolutePath(objectPath);
+  if (!full) return false;
+  try {
+    await fs.access(full);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getObjectBuffer(objectPath: string): Promise<Buffer | null> {
   const full = absolutePath(objectPath);
   if (!full) return null;

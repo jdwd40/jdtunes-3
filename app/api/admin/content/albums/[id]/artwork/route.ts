@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { internalApiError } from '@/lib/api-auth';
+import { getPublicImageUrl } from '@/lib/storage';
 import { setAlbumImage, getAlbumDetail } from '@/lib/content-admin';
 import { apiGuard, replaceArtwork, resultResponse, invalidId, isUuid } from '../../../shared';
 
@@ -21,7 +22,7 @@ async function handle(request: Request, ctx: Ctx) {
     if (album) revalidatePath(`/album/${album.slug}`);
     revalidatePath('/admin/albums');
     revalidatePath('/');
-    return NextResponse.json({ ok: true, cover_path: outcome.path, album });
+    return NextResponse.json({ ok: true, cover_path: outcome.path, cover_url: getPublicImageUrl(outcome.path || null), album });
   } catch (e) {
     return internalApiError(e);
   }

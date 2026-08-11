@@ -3,7 +3,7 @@
 // Nothing in here authenticates or touches next/headers — callers enforce auth and
 // pick the site; these functions assume an admin already resolved both.
 import { query, withTransaction } from './db';
-import { deleteObject, getPublicImageUrl, safeObjectPath } from './storage';
+import { deleteObject, getPublicImageUrl, objectExists, safeObjectPath } from './storage';
 import { slugify, uniqueSlug } from './slug';
 import type { Album, Artist, Site, TrackWithArtists } from './types';
 
@@ -167,7 +167,7 @@ export async function deleteTrack(site: Site, trackId: string): Promise<ContentR
 export async function setTrackImage(site: Site, trackId: string, imagePath: string): Promise<ContentResult> {
   if (!UUID_RE.test(trackId)) return { ok: false, error: 'Track not found.' };
   const newPath = ownedImagePath(imagePath, site.slug);
-  if (!newPath) return { ok: false, error: 'Invalid image path.' };
+  if (!newPath || !(await objectExists(newPath))) return { ok: false, error: 'Invalid image path.' };
   const old = await query<{ image_path: string | null }>('SELECT image_path FROM tracks WHERE id=$1 AND site_id=$2', [trackId, site.id]);
   if (!old.rows[0]) {
     await deleteImageIfUnreferenced(newPath);
@@ -188,7 +188,7 @@ export async function setTrackImage(site: Site, trackId: string, imagePath: stri
 export async function setAlbumImage(site: Site, albumId: string, imagePath: string): Promise<ContentResult> {
   if (!UUID_RE.test(albumId)) return { ok: false, error: 'Album not found.' };
   const newPath = ownedImagePath(imagePath, site.slug);
-  if (!newPath) return { ok: false, error: 'Invalid image path.' };
+  if (!newPath || !(await objectExists(newPath))) return { ok: false, error: 'Invalid image path.' };
   const old = await query<{ cover_path: string | null; slug: string }>(
     'SELECT cover_path, slug FROM albums WHERE id=$1 AND site_id=$2',
     [albumId, site.id],

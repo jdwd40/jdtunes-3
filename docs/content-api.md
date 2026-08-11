@@ -142,15 +142,22 @@ Omitted keys are unchanged. Example: `{ "genre": "ambient", "youtube_id": null }
 `{ ok, path, url }`. Use `path` as `image_path`/`cover_path` elsewhere.
 
 Artwork replacement (`PUT|POST …/albums/{id}/artwork`, `…/tracks/{id}/artwork`) accepts
-either:
+ either:
 
 - multipart `file` (JPEG/PNG/WebP, ≤10 MB) — upload + replace in one call, or
 - JSON `{ "image_path": "jdtunes-images/<site>/<file>" }` — an already-uploaded image
-  owned by this site.
+  owned by this site **whose storage object still exists**.
+
+Successful album responses include `cover_path` and `cover_url`; successful track responses
+include `image_path` and `image_url`, plus the updated resource. A database path alone is
+never treated as a valid reusable image: if its storage object is missing, the request is
+rejected and the stale path is not propagated. Track uploads using `cover_path` reject missing
+objects; when an album cover path is stale, it is cleared before the upload continues so a
+broken reference cannot be reused.
 
 Replacement is failure-safe: the database is pointed at the new image first; the old
-object is deleted afterwards and only when no other row references it. If association
-fails, the existing artwork is untouched and any fresh upload is removed.
+object is deleted afterwards and only when no other row references it. If association fails,
+the existing artwork is untouched and any fresh upload is removed.
 
 ## curl examples
 
@@ -180,7 +187,17 @@ curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/j
 curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"album_id":null}' "$BASE/featured-album"
 
-# Replace track artwork with a fresh upload
+# Replace album artwork with a fresh upload (Delay Vector)
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -F file=@new-album-cover.jpg \
+  "$BASE/albums/<album-uuid>/artwork?site=delayvector"
+
+# Replace artwork for the two affected Delay Vector tracks
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -F file=@latency-of-the-self.jpg \
+  "$BASE/tracks/<latency-track-uuid>/artwork?site=delayvector"
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -F file=@second-hand-reality.jpg \
+  "$BASE/tracks/<second-hand-track-uuid>/artwork?site=delayvector"
+
+# Generic track artwork replacement
 curl -s -X PUT -H "Authorization: Bearer $TOKEN" -F file=@new-cover.png \
   "$BASE/tracks/<track-uuid>/artwork"
 ```

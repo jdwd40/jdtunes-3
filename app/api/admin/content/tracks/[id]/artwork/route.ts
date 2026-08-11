@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { internalApiError } from '@/lib/api-auth';
+import { getPublicImageUrl } from '@/lib/storage';
 import { setTrackImage, getTrackDetail } from '@/lib/content-admin';
 import { apiGuard, replaceArtwork, resultResponse, invalidId, isUuid } from '../../../shared';
 
@@ -21,7 +22,7 @@ async function handle(request: Request, ctx: Ctx) {
     revalidatePath('/admin/tracks');
     revalidatePath('/');
     const track = await getTrackDetail(guard.site.id, id);
-    return NextResponse.json({ ok: true, image_path: outcome.path, track });
+    return NextResponse.json({ ok: true, image_path: outcome.path, image_url: getPublicImageUrl(outcome.path || null), track });
   } catch (e) {
     return internalApiError(e);
   }
