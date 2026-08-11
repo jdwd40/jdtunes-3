@@ -7,6 +7,7 @@ import { getPublicImageUrl } from '@/lib/storage';
 import { getCurrentUser } from '@/lib/auth';
 import { getActiveSite } from '@/lib/site';
 import { PlayTrackButton, AddToQueueButton } from '@/components/TrackActions';
+import { TrackDetailsSync } from '@/components/TrackDetailsSync';
 import { FavouriteButton } from '@/components/FavouriteButton';
 import { CommentsSection } from '@/components/CommentsSection';
 import { YouTubeEmbed } from '@/components/YouTubeEmbed';
@@ -45,6 +46,7 @@ export default async function TrackPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="space-y-8">
+      <TrackDetailsSync trackId={track.id} />
       <div className="flex flex-col gap-6 sm:flex-row">
         <div className="aspect-square w-full max-w-xs overflow-hidden rounded-xl bg-[var(--surface)] shadow-2xl">
           {track.image_path && (
