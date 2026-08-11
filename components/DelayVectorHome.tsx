@@ -36,10 +36,13 @@ export function DelayVectorHome({
   features,
   albums,
   latest,
+  defaultAlbumId,
 }: {
   features: HomepageData;
   albums: BrowseAlbum[];
   latest: TrackWithArtists[];
+  /** Admin-selected featured album (issue #14): the releases shelf's default selection. */
+  defaultAlbumId?: string;
 }) {
   const featuredTracks = features.tracks.map(toQueueTrack);
   const latestTracks = latest.map(toQueueTrack);
@@ -146,6 +149,7 @@ export function DelayVectorHome({
           <Discography
             albums={sortedAlbums}
             featuredIds={featuredAlbumIds}
+            defaultAlbumId={defaultAlbumId}
             className="dv-discography"
             selectorHeading={DELAY_VECTOR_RELEASES.selectorHeading}
           />

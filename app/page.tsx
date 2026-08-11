@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getAlbumsForBrowse, getHomepageFeatures, getLatestTracks, toQueueTrack } from '@/lib/catalogue';
+import { getFeaturedAlbumId } from '@/lib/content-admin';
 import { getPublicImageUrl } from '@/lib/storage';
 import { getActiveSite } from '@/lib/site';
 import { TrackCard, EmptyState } from '@/components/TrackCard';
@@ -21,23 +22,26 @@ function defaultHero(siteName: string) {
 
 export default async function HomePage() {
   const site = await getActiveSite();
-  const [features, albums, latest] = await Promise.all([
+  // The featured album is the admin-selected discography lead (issue #14);
+  // every homepage passes it to Discography as the default selection.
+  const [features, albums, latest, featuredAlbumId] = await Promise.all([
     getHomepageFeatures(site.id),
     getAlbumsForBrowse(site.id),
     getLatestTracks(site.id, 8),
+    getFeaturedAlbumId(site.id),
   ]);
   const fallback = defaultHero(site.name);
 
   // Delay Vector gets the band landing page; every other site keeps the
   // standard catalogue homepage below.
   if (site.slug === 'delayvector') {
-    return <DelayVectorHome features={features} albums={albums} latest={latest} />;
+    return <DelayVectorHome features={features} albums={albums} latest={latest} defaultAlbumId={featuredAlbumId ?? undefined} />;
   }
 
   // K-LUV gets the glamorous music-first home (gallery + listen section);
   // every other site keeps the standard catalogue homepage below.
   if (site.slug === 'kluv') {
-    return <KLuvHome site={site} features={features} albums={albums} latest={latest} />;
+    return <KLuvHome site={site} features={features} albums={albums} latest={latest} defaultAlbumId={featuredAlbumId ?? undefined} />;
   }
 
   const hero = {
@@ -81,7 +85,7 @@ export default async function HomePage() {
         {sortedAlbums.length === 0 ? (
           <EmptyState title="No albums yet" hint="Albums appear here as soon as they are published." />
         ) : (
-          <Discography albums={sortedAlbums} featuredIds={featuredAlbumIds} />
+          <Discography albums={sortedAlbums} featuredIds={featuredAlbumIds} defaultAlbumId={featuredAlbumId ?? undefined} />
         )}
       </section>
 
