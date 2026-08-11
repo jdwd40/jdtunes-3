@@ -20,6 +20,7 @@ env:
   APP_PORT: "4020"
   APP_CHECKOUT: /home/jd/autobuild-deploy/apps/jdtunes-3
   SSH_KEY: /home/jd/.ssh/hermes_deploy
+  DEPENDENCY_CACHE: /home/jd/work/jdtunes-3/node_modules
 
 jobs:
   deploy:
@@ -70,12 +71,13 @@ jobs:
             --exclude='.env*' \
             "$GITHUB_WORKSPACE/" "$APP_MIRROR/"
 
-      - name: Install dependencies
-        working-directory: /home/jd/autobuild-deploy/apps/jdtunes-3
+      - name: Restore dependencies from the Hermes cache
         shell: bash
         run: |
           set -euo pipefail
-          npm ci
+          test -x "$DEPENDENCY_CACHE/.bin/next"
+          test -x "$DEPENDENCY_CACHE/.bin/vitest"
+          rsync -a --delete "$DEPENDENCY_CACHE/" "$APP_MIRROR/node_modules/"
 
       - name: Run production gates
         working-directory: /home/jd/autobuild-deploy/apps/jdtunes-3
