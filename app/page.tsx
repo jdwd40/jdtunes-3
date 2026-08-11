@@ -4,7 +4,7 @@ import { getPublicImageUrl } from '@/lib/storage';
 import { getActiveSite } from '@/lib/site';
 import { TrackCard, EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
-import { AlbumCard } from '@/components/AlbumCard';
+import { Discography } from '@/components/Discography';
 import { DelayVectorHome } from '@/components/DelayVectorHome';
 import { KLuvHome } from '@/components/KLuvHome';
 
@@ -81,11 +81,7 @@ export default async function HomePage() {
         {sortedAlbums.length === 0 ? (
           <EmptyState title="No albums yet" hint="Albums appear here as soon as they are published." />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-            {sortedAlbums.map((album) => (
-              <AlbumCard key={album.id} album={album} featured={featuredAlbumIds.has(album.id)} />
-            ))}
-          </div>
+          <Discography albums={sortedAlbums} featuredIds={featuredAlbumIds} />
         )}
       </section>
 
