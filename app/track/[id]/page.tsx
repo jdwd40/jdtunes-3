@@ -6,6 +6,7 @@ import { getTrackById, getCommentsForTrack, getFavouriteTrackIds, toQueueTrack }
 import { getPublicImageUrl } from '@/lib/storage';
 import { getCurrentUser } from '@/lib/auth';
 import { getActiveSite } from '@/lib/site';
+import { requireDelayVectorPageUser } from '@/lib/delayvector-guard';
 import { PlayTrackButton, AddToQueueButton } from '@/components/TrackActions';
 import { TrackDetailsSync } from '@/components/TrackDetailsSync';
 import { FavouriteButton } from '@/components/FavouriteButton';
@@ -32,6 +33,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function TrackPage({ params }: { params: Promise<{ id: string }> }) {
+  // DelayVector is behind authentication; no-op for Freqdom/K-LUV.
+  await requireDelayVectorPageUser();
   const { id } = await params;
   const site = await getActiveSite();
   const [track, user] = await Promise.all([getTrackById(site.id, id), getCurrentUser()]);

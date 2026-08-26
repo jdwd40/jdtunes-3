@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getAlbumsForBrowse, getHomepageFeatures, getLatestTracks, toQueueTrack } from '@/lib/catalogue';
 import { getActiveSite } from '@/lib/site';
+import { requireDelayVectorPageUser } from '@/lib/delayvector-guard';
 import { DELAY_VECTOR_LISTEN } from '@/lib/delayvector';
 import { TrackCard } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
@@ -23,6 +24,8 @@ export const metadata: Metadata = {
  * (playing from any list continues through the rest of the list).
  */
 export default async function ListenPage() {
+  // DelayVector is behind authentication; no-op for Freqdom/K-LUV.
+  await requireDelayVectorPageUser();
   const site = await getActiveSite();
   if (site.slug !== 'delayvector') notFound();
 

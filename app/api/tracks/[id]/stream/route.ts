@@ -4,11 +4,15 @@ import { Readable } from 'node:stream';
 import { query } from '@/lib/db';
 import { absolutePath } from '@/lib/storage';
 import { getActiveSite } from '@/lib/site';
+import { denyDelayVectorGuest } from '@/lib/delayvector-guard';
 
 export const dynamic = 'force-dynamic';
 
-/** Range-friendly MP3 streaming. Guests allowed (public catalogue per SPEC). 404s for tracks belonging to another site. */
+/** Range-friendly MP3 streaming. Guests allowed on Freqdom/K-LUV (public catalogue per SPEC); DelayVector requires a session. 404s for tracks belonging to another site. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // DelayVector streams require a session; Freqdom/K-LUV stay guest-accessible.
+  const denied = await denyDelayVectorGuest();
+  if (denied) return denied;
   const { id } = await params;
   const site = await getActiveSite();
   const res = await query<{ audio_path: string }>('SELECT audio_path FROM tracks WHERE id = $1 AND site_id = $2', [id, site.id]);

@@ -4,11 +4,15 @@ import { getObjectBuffer } from '@/lib/storage';
 import { sanitizeFilename } from '@/lib/metadata';
 import { rateLimit } from '@/lib/rate-limit';
 import { getActiveSite } from '@/lib/site';
+import { denyDelayVectorGuest } from '@/lib/delayvector-guard';
 
 export const dynamic = 'force-dynamic';
 
-/** Public MP3 download with sanitized "Artist - Title.mp3" filename + download counting. 404s for tracks belonging to another site. */
+/** Public MP3 download on Freqdom/K-LUV (DelayVector requires a session) with sanitized "Artist - Title.mp3" filename + download counting. 404s for tracks belonging to another site. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // DelayVector downloads require a session; Freqdom/K-LUV stay guest-accessible.
+  const denied = await denyDelayVectorGuest();
+  if (denied) return denied;
   const { id } = await params;
   const site = await getActiveSite();
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';

@@ -3,6 +3,7 @@ import { getAlbumsForBrowse, getHomepageFeatures, getLatestTracks, toQueueTrack 
 import { getFeaturedAlbumId } from '@/lib/content-admin';
 import { getPublicImageUrl } from '@/lib/storage';
 import { getActiveSite } from '@/lib/site';
+import { requireDelayVectorPageUser } from '@/lib/delayvector-guard';
 import { TrackCard, EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { Discography } from '@/components/Discography';
@@ -21,6 +22,8 @@ function defaultHero(siteName: string) {
 }
 
 export default async function HomePage() {
+  // DelayVector is behind authentication; no-op for Freqdom/K-LUV.
+  await requireDelayVectorPageUser();
   const site = await getActiveSite();
   // The featured album is the admin-selected discography lead (issue #14);
   // every homepage passes it to Discography as the default selection.

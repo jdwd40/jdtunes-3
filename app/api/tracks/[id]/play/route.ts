@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { query } from '@/lib/db';
 import { timeBucket } from '@/lib/rate-limit';
 import { getActiveSite } from '@/lib/site';
+import { denyDelayVectorGuest } from '@/lib/delayvector-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,9 @@ export const dynamic = 'force-dynamic';
  * Dedupe hash is one-way (no reversible PII stored). 404s for tracks belonging to another site.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // DelayVector play counting requires a session; Freqdom/K-LUV stay guest-accessible.
+  const denied = await denyDelayVectorGuest();
+  if (denied) return denied;
   const { id } = await params;
   const site = await getActiveSite();
   const windowMinutes = parseInt(process.env.PLAY_COUNT_WINDOW_MINUTES || '5', 10);

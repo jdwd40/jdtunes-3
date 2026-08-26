@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { getArtistBySlug, getTracksByArtist, getAlbumsByArtist, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
 import { getActiveSite } from '@/lib/site';
+import { requireDelayVectorPageUser } from '@/lib/delayvector-guard';
 import { EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
@@ -18,6 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function ArtistPage({ params }: { params: Promise<{ slug: string }> }) {
+  // DelayVector is behind authentication; no-op for Freqdom/K-LUV.
+  await requireDelayVectorPageUser();
   const { slug } = await params;
   const site = await getActiveSite();
   const artist = await getArtistBySlug(site.id, slug);

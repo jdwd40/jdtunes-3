@@ -1,10 +1,14 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, useTransition } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { loginAction } from '@/app/actions/auth';
+import { safeReturnPath } from '@/lib/delayvector-auth';
 
-export default function LoginPage() {
+function LoginForm() {
+  const searchParams = useSearchParams();
+  // Only same-site absolute paths are honoured — never an open redirect.
+  const next = safeReturnPath(searchParams.get('next')) || '/';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +36,7 @@ export default function LoginPage() {
               setError(res.error);
               return;
             }
-            router.push('/');
+            router.push(next);
             router.refresh();
           });
         }}
@@ -66,5 +70,13 @@ export default function LoginPage() {
       </form>
       <p className="text-xs text-[var(--text-dim)]">Forgot your password? Ask the site owner to reset it from the admin area.</p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

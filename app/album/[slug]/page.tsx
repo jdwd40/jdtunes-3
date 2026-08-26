@@ -5,6 +5,7 @@ import { Disc3 } from 'lucide-react';
 import { getAlbumBySlug, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
 import { getActiveSite } from '@/lib/site';
+import { requireDelayVectorPageUser } from '@/lib/delayvector-guard';
 import { EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 import { PlayAllButton } from '@/components/TrackActions';
@@ -37,6 +38,8 @@ function uniqueArtists(tracks: { artists: { name: string; slug: string }[] }[]) 
 }
 
 export default async function AlbumPage({ params }: { params: Promise<{ slug: string }> }) {
+  // DelayVector is behind authentication; no-op for Freqdom/K-LUV.
+  await requireDelayVectorPageUser();
   const { slug } = await params;
   const site = await getActiveSite();
   const album = await getAlbumBySlug(site.id, slug);

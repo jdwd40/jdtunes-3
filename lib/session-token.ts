@@ -1,47 +1,35 @@
-// Pure HMAC session token helpers — no next/headers, safe for vitest.
+// Opaque session token helpers — no next/headers, safe for vitest.
+//
+// The jdtunes_session cookie carries a random 256-bit token with zero embedded
+// state. The server stores only its SHA-256 digest in auth_sessions, so logout
+// can revoke the row and a copied pre-logout cookie is worthless afterwards.
+// There is deliberately no stateless parse/verify path: authentication always
+// resolves through the database (see lib/auth.ts getCurrentUser).
 import crypto from 'crypto';
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-export function sessionSecret(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'local-dev-secret'
-  );
+// 32 random bytes, base64url-encoded → exactly 43 chars from this alphabet.
+const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
+
+/** Fresh opaque session token for the cookie. Cryptographically random. */
+export function generateSessionToken(): string {
+  return crypto.randomBytes(32).toString('base64url');
 }
 
-export function createSessionToken(
-  user: { id: string; email: string; role: string },
-  now = Date.now(),
-): string {
-  const ts = now.toString();
-  const payload = `${user.id}|${user.email}|${user.role}|${ts}`;
-  const sig = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('hex');
-  return Buffer.from(`${payload}|${sig}`).toString('base64url');
+/**
+ * Cheap shape check for the optimistic proxy layer. Says nothing about
+ * validity — a well-formed but unknown/revoked/expired token still has to be
+ * rejected by the DB-backed server guards. Anything not matching the shape is
+ * definitely not a session (garbage, tampered, or a legacy HMAC cookie).
+ */
+export function isSessionTokenShape(token: string | null | undefined): boolean {
+  return !!token && TOKEN_SHAPE.test(token);
 }
 
-export function parseSessionToken(
-  token: string,
-  now = Date.now(),
-): { id: string; email: string; role: string } | null {
-  try {
-    const raw = Buffer.from(token, 'base64url').toString('utf8');
-    const parts = raw.split('|');
-    if (parts.length !== 5) return null;
-    const [id, email, role, ts, sig] = parts;
-    if (!id || !email || !role || !ts || !sig) return null;
-    const payload = `${id}|${email}|${role}|${ts}`;
-    const expected = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('hex');
-    const a = Buffer.from(expected, 'hex');
-    const b = Buffer.from(sig, 'hex');
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-    const age = now - parseInt(ts, 10);
-    if (Number.isNaN(age) || age > SESSION_MAX_AGE_SECONDS * 1000 || age < 0) return null;
-    return { id, email, role };
-  } catch {
-    return null;
-  }
+/** SHA-256 digest of a session token — the only form stored in auth_sessions. */
+export function sessionTokenDigest(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
 }
 
 export const SESSION_COOKIE = 'jdtunes_session';

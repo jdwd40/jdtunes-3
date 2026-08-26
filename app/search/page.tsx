@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { searchCatalogue, toQueueTrack } from '@/lib/catalogue';
 import { getPublicImageUrl } from '@/lib/storage';
 import { getActiveSite } from '@/lib/site';
+import { requireDelayVectorPageUser } from '@/lib/delayvector-guard';
 import { EmptyState } from '@/components/TrackCard';
 import { TrackList } from '@/components/TrackList';
 
@@ -10,6 +11,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Search' };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  // DelayVector is behind authentication; no-op for Freqdom/K-LUV.
+  await requireDelayVectorPageUser();
   const { q } = await searchParams;
   const queryText = (q || '').trim();
   const site = await getActiveSite();

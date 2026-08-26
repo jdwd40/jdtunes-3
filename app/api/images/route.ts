@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getObjectBuffer, safeObjectPath } from '@/lib/storage';
+import { denyDelayVectorGuest } from '@/lib/delayvector-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,8 +12,11 @@ const CONTENT_TYPES: Record<string, string> = {
   '.gif': 'image/gif',
 };
 
-/** Public image serving from the images bucket (equivalent to a public-read Supabase bucket). */
+/** Image serving from the images bucket. Public on Freqdom/K-LUV (equivalent to a public-read Supabase bucket); DelayVector requires a session. */
 export async function GET(request: Request) {
+  // DelayVector serves no images to guests; Freqdom/K-LUV stay public.
+  const denied = await denyDelayVectorGuest();
+  if (denied) return denied;
   const path = new URL(request.url).searchParams.get('path') || '';
   const safe = safeObjectPath(path);
   if (!safe || !safe.startsWith('jdtunes-images/')) {
